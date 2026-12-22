@@ -1,0 +1,656 @@
+diff --git a/MonoToMicroLegacy/.migration-test-baseline.tsv b/MonoToMicroLegacy/.migration-test-baseline.tsv
+new file mode 100644
+index 0000000..e69de29
+diff --git a/MonoToMicroLegacy/build.gradle b/MonoToMicroLegacy/build.gradle
+index 48afcf3..2de777e 100755
+--- a/MonoToMicroLegacy/build.gradle
++++ b/MonoToMicroLegacy/build.gradle
+@@ -1,29 +1,21 @@
+-buildscript {
+-	ext {
+-		springBootVersion = '2.1.0.RELEASE'
+-	}
+-	repositories {
+-		mavenCentral()
+-	}
+-	dependencies {
+-		classpath("org.springframework.boot:spring-boot-gradle-plugin:${springBootVersion}")		
+-
+-	}
+-}
+-
+ plugins {
+ 	id 'java'
+ 	id 'eclipse'
+-	id "org.springframework.boot" version "2.1.6.RELEASE"
+-	id "io.spring.dependency-management" version "1.0.8.RELEASE"
++	id "org.springframework.boot" version "4.1.2"
++	id "io.spring.dependency-management" version "1.1.7"
+ }
+ 
+ group = 'com.monoToMicro'
+ version = '0.0.1-SNAPSHOT'
+-sourceCompatibility = 1.8
++
++java {
++	sourceCompatibility = JavaVersion.VERSION_21
++	targetCompatibility = JavaVersion.VERSION_21
++}
+ 
+ bootJar {
+-    launchScript()
++    // Spring Boot 4 removed fully-executable JAR support (BootJar.launchScript()).
++    // Run the jar with `java -jar` or install it as a systemd service instead.
+ }
+ 
+ repositories {
+@@ -33,17 +25,29 @@ repositories {
+ dependencies {
+     
+     //Spring config
+-    implementation('org.springframework.boot:spring-boot-starter-web')
++    implementation('org.springframework.boot:spring-boot-starter-webmvc')
+ 	testImplementation('org.springframework.boot:spring-boot-starter-test')
+-	implementation("org.springframework.boot:spring-boot-devtools")
+-	implementation group: 'org.springframework.boot', name: 'spring-boot-starter-security', version: '2.1.1.RELEASE'
++	developmentOnly("org.springframework.boot:spring-boot-devtools")
++	implementation group: 'org.springframework.boot', name: 'spring-boot-starter-security'
+ 	implementation("org.springframework.boot:spring-boot-starter-actuator")
+-	implementation group: 'org.springframework.security.oauth.boot', name: 'spring-security-oauth2-autoconfigure'//, version: '2.1.1.RELEASE'
+-	implementation group: 'org.springframework.security', name: 'spring-security-jwt', version: '1.0.9.RELEASE'
+-	implementation group: 'org.springframework.cloud', name: 'spring-cloud-starter-oauth2', version: '2.0.1.RELEASE'
++	// OAuth2 resource server, as of the Spring Boot 4 migration.
++	//
++	// The legacy Spring Security OAuth2 stack this application used -
++	// org.springframework.security.oauth.boot:spring-security-oauth2-autoconfigure,
++	// org.springframework.security:spring-security-jwt and
++	// org.springframework.cloud:spring-cloud-starter-oauth2 - reached end of life and
++	// has no Spring Boot 4 / Spring Security 7 release. @EnableResourceServer and
++	// ResourceServerConfigurerAdapter no longer exist. The supported replacement for
++	// the exact capability this application used (validating bearer JWTs as a resource
++	// server) is the starter below, which brings spring-security-oauth2-resource-server
++	// and spring-security-oauth2-jose (Nimbus) - the successor to spring-security-jwt.
++	implementation('org.springframework.boot:spring-boot-starter-security-oauth2-resource-server')
++	// Bean Validation. No longer transitive via the web starter in Boot 4, and
++	// UserController/User use @Valid, @Email, @NotNull and @Size.
++	implementation('org.springframework.boot:spring-boot-starter-validation')
+ 	implementation group: 'org.springframework', name: 'spring-tx'//, version: '2.5.4'
+ 	implementation group: 'org.springframework', name: 'spring-jdbc'//, version: '3.2.1.RELEASE'
+-	implementation group: 'org.springframework.security', name: 'spring-security-crypto', version: '5.1.2.RELEASE'
++	implementation group: 'org.springframework.security', name: 'spring-security-crypto'
+     
+     //apache commons
+     //compile 'commons-fileupload:commons-fileupload:1.2'
+@@ -51,8 +55,10 @@ dependencies {
+     //compile group: 'commons-codec', name: 'commons-codec', version: '1.11'
+     
+     //added mybatis for spring
+-	implementation 'org.mybatis:mybatis-spring:1.2.2'
+-	implementation 'org.mybatis:mybatis:3.2.2'
++    // mybatis-spring 4.1.0 is the first line built against Spring Framework 7,
++    // which Spring Boot 4 ships. 1.2.2 targeted Spring 3/4.
++	implementation 'org.mybatis:mybatis-spring:4.1.0'
++	implementation 'org.mybatis:mybatis:3.6.0'
+ 
+     //added jaxb
+ 	implementation("javax.xml.bind:jaxb-api:2.3.0")
+@@ -62,8 +68,10 @@ dependencies {
+     //added jackson    
+     //compile 'com.fasterxml.jackson.datatype:jackson-datatype-joda:2.9.8'
+     
+-    //added my sql 
+-	implementation 'mysql:mysql-connector-java:8.0.11'
++    //added my sql
++    // mysql:mysql-connector-java was relocated to com.mysql:mysql-connector-j;
++    // the version is managed by the Spring Boot 4 BOM.
++	runtimeOnly 'com.mysql:mysql-connector-j'
+ 	implementation('org.springframework.boot:spring-boot-starter-jdbc')
+     
+     //added geo pack
+diff --git a/MonoToMicroLegacy/code-intelligence-report.md b/MonoToMicroLegacy/code-intelligence-report.md
+new file mode 100644
+index 0000000..cba4335
+--- /dev/null
++++ b/MonoToMicroLegacy/code-intelligence-report.md
+@@ -0,0 +1,115 @@
++# Code Intelligence Report
++
++Generated via the SKILL.md LAST RESORT grep-based fallback (the pipeline pre-step
++report was absent and `references/procedures/generate-code-intel.md` does not embed
++its generator source).
++
++## Build System
++
++Gradle only (`build.gradle` at project root, no `pom.xml`, no `settings.gradle`).
++Single module. Gradle wrapper: 7.4.
++
++## Language Versions
++
++- `sourceCompatibility = 1.8` (Java 8)
++- No Kotlin sources, no Kotlin plugin.
++- Spring Boot version: `2.1.6.RELEASE` (plugins block); buildscript ext `springBootVersion = 2.1.0.RELEASE`.
++
++## Jackson Usage
++
++Files with Jackson imports: 4
++- `src/main/java/com/monoToMicro/rest/controller/HealthController.java` — `com.fasterxml.jackson.databind.JsonNode`, `com.fasterxml.jackson.databind.ObjectMapper` (direct `new ObjectMapper().readTree(...)`)
++- `src/main/java/com/monoToMicro/core/model/CoreModel.java` — `com.fasterxml.jackson.annotation.JsonIgnore`, `com.fasterxml.jackson.databind.annotation.JsonSerialize` (`@JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)`)
++- `src/main/java/com/monoToMicro/core/model/User.java` — annotation package only
++- `src/main/java/com/monoToMicro/core/model/Unicorn.java` — annotation package only
++
++Custom serializers/deserializers (`extends JsonSerializer`/`JsonDeserializer`): 0
++
++## Spring Security
++
++- `spring-boot-starter-security` present.
++- Dead OAuth2 stack present: `spring-security-oauth2-autoconfigure`, `spring-security-jwt`, `spring-cloud-starter-oauth2`.
++- `SecurityFilterChain` beans: 0
++- `@EnableWebSecurity`: 0
++- `WebSecurityConfigurerAdapter` subclasses: 1 (`Application.CorsOptionsRequestSecurityConfigurationAdapter`)
++- `ResourceServerConfigurerAdapter` subclasses: 1 (`security/ResourceServerConfig.java`), with `@EnableResourceServer` + `@EnableGlobalMethodSecurity(prePostEnabled = true)`
++- Legacy DSL: `authorizeRequests()`, `antMatchers(...)` (8 occurrences), `.and()`
++- `@PreAuthorize` usages: 5 controllers
++
++## Testing Infrastructure
++
++- Test source files: 0 (no `src/test` directory)
++- `@MockBean`: 0, `@SpyBean`: 0
++- Testcontainers: not used
++
++## Observability
++
++- `org.springframework.boot:spring-boot-starter-actuator` present
++- Micrometer / OpenTelemetry: not declared directly
++- `management.*` properties present in `application.properties`
++
++## Reactive / WebFlux
++
++None. Servlet stack only (`spring-boot-starter-web`).
++
++## Size Metrics
++
++- Java source files: 48
++- Estimated LOC (main Java): 3592
++- Modules: 1
++- Property files: 1 (`src/main/resources/application.properties`)
++- MyBatis mapper XMLs: 3
++
++## Build Dependencies
++
++  org.springframework.boot:spring-boot-gradle-plugin:2.1.0.RELEASE
++  org.springframework.boot:spring-boot-starter-web
++  org.springframework.boot:spring-boot-starter-test
++  org.springframework.boot:spring-boot-devtools
++  org.springframework.boot:spring-boot-starter-security:2.1.1.RELEASE
++  org.springframework.boot:spring-boot-starter-actuator
++  org.springframework.security.oauth.boot:spring-security-oauth2-autoconfigure
++  org.springframework.security:spring-security-jwt:1.0.9.RELEASE
++  org.springframework.cloud:spring-cloud-starter-oauth2:2.0.1.RELEASE
++  org.springframework:spring-tx
++  org.springframework:spring-jdbc
++  org.springframework.security:spring-security-crypto:5.1.2.RELEASE
++  org.mybatis:mybatis-spring:1.2.2
++  org.mybatis:mybatis:3.2.2
++  javax.xml.bind:jaxb-api:2.3.0
++  com.sun.xml.bind:jaxb-core:2.2.11
++  com.sun.xml.bind:jaxb-impl:2.2.11
++  mysql:mysql-connector-java:8.0.11
++  org.springframework.boot:spring-boot-starter-jdbc
++  joda-time:joda-time:2.10.2
++  javax.mail:mail:1.4.7
++  software.amazon.awssdk:s3:2.46.5
++  software.amazon.awssdk:aws-core:2.46.5
++  software.amazon.awssdk:imds:2.46.5
++  software.amazon.awssdk:apache-client:2.46.5
++
++Gradle plugin IDs: `java`, `eclipse`, `org.springframework.boot` (2.1.6.RELEASE),
++`io.spring.dependency-management` (1.0.8.RELEASE).
++
++Commented-out (not active) coordinates present in `build.gradle`: commons-fileupload,
++commons-io, commons-codec, jackson-datatype-joda, simplelatlng, joda-time:2.3.
++
++## Deprecated Boot 3.x APIs
++
++| Pattern | Count |
++|---------|-------|
++| `javax.validation.*` imports | 4 |
++| `javax.annotation.PostConstruct` | 1 |
++| `WebSecurityConfigurerAdapter` | 1 |
++| `WebMvcConfigurerAdapter` | 1 |
++| `@EnableResourceServer` / `ResourceServerConfigurerAdapter` | 1 |
++| `@EnableGlobalMethodSecurity` | 1 |
++| `antMatchers` | 8 |
++| `authorizeRequests` | 1 |
++| security DSL `.and()` | 1 |
++| `com.fasterxml.jackson.databind.*` | 3 |
++| `@JsonSerialize(include = ...)` (removed attribute) | 1 |
++| `mysql:mysql-connector-java` (relocated to `com.mysql:mysql-connector-j`) | 1 |
++
++Note: `javax.crypto.*`, `javax.sql.DataSource`, `java.security.*` occurrences are Java SE
++standard library and are NOT Jakarta-EE relocations.
+diff --git a/MonoToMicroLegacy/gradle/wrapper/gradle-wrapper.properties b/MonoToMicroLegacy/gradle/wrapper/gradle-wrapper.properties
+index 41dfb87..b413873 100644
+--- a/MonoToMicroLegacy/gradle/wrapper/gradle-wrapper.properties
++++ b/MonoToMicroLegacy/gradle/wrapper/gradle-wrapper.properties
+@@ -1,5 +1,5 @@
+ distributionBase=GRADLE_USER_HOME
+ distributionPath=wrapper/dists
+-distributionUrl=https\://services.gradle.org/distributions/gradle-7.4-bin.zip
++distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.5-bin.zip
+ zipStoreBase=GRADLE_USER_HOME
+ zipStorePath=wrapper/dists
+diff --git a/MonoToMicroLegacy/migration-plan.json b/MonoToMicroLegacy/migration-plan.json
+new file mode 100644
+index 0000000..2c395b8
+--- /dev/null
++++ b/MonoToMicroLegacy/migration-plan.json
+@@ -0,0 +1,119 @@
++{
++  "schema_version": "1.0",
++  "strategy": "flat",
++  "project_root": "/tmp/act2/MonoToMicroLegacy",
++  "abort": false,
++  "build_tool": "gradle",
++  "dual_build_system": false,
++  "build_command": "JAVA_HOME=/Library/Java/JavaVirtualMachines/amazon-corretto-21.jdk/Contents/Home ./gradlew bootJar",
++  "intermediate_gate_command": "JAVA_HOME=/Library/Java/JavaVirtualMachines/amazon-corretto-21.jdk/Contents/Home ./gradlew compileJava",
++  "detected_spring_boot_version": "2.1.6.RELEASE",
++  "target_spring_boot_version": "4.1.2",
++  "java": {
++    "detected": "1.8",
++    "target": "21",
++    "java_upgrade_needed": true,
++    "available_jdks": ["11", "17", "21", "25", "26"],
++    "resolved_java_home": "/Library/Java/JavaVirtualMachines/amazon-corretto-21.jdk/Contents/Home"
++  },
++  "gradle_wrapper": { "detected": "7.4", "target": "8.14.5" },
++  "complexity_tier": "red-xlarge",
++  "complexity_rationale": "Spring Boot version < 3.0.0 forces red-xlarge unconditionally (router Step 2/6). LOC 3592, 1 module.",
++  "extended_timeout": true,
++  "already_partially_migrated": false,
++  "detections": {
++    "jackson_usage": 4,
++    "jackson_custom_serializers": 0,
++    "security_present": true,
++    "security_filter_chain_count": 0,
++    "mockbean_usage": 0,
++    "spybean_usage": 0,
++    "testcontainers_usage": false,
++    "observability": true,
++    "reactive": false,
++    "modules": 1,
++    "estimated_loc": 3592,
++    "spring_ai_present": false,
++    "spring_ai_version": "",
++    "mcp_present": false,
++    "spring_batch_present": false,
++    "spring_kafka_present": false,
++    "spring_amqp_present": false,
++    "spring_cloud_present": true,
++    "native_aot_present": false,
++    "jersey_present": false,
++    "spring_retry_present": false,
++    "jspecify_relevant": false,
++    "undertow_present": false,
++    "embedded_server_swap_present": false,
++    "springdoc_or_sba_present": false,
++    "thirdparty_compat_present": false,
++    "spring_grpc_present": false,
++    "jooq_present": false
++  },
++  "tds_required": [
++    "springboot4-core-migration",
++    "springboot4-security-testing",
++    "springboot4-observability",
++    "springboot4-spring-cloud",
++    "springboot4-verification"
++  ],
++  "tds_skipped": [
++    "springboot4-spring-ai",
++    "springboot4-spring-batch",
++    "springboot4-spring-kafka",
++    "springboot4-spring-amqp",
++    "springboot4-native-aot",
++    "springboot4-jersey",
++    "springboot4-spring-retry",
++    "springboot4-jspecify",
++    "springboot4-embedded-servers",
++    "springboot4-springdoc-sba",
++    "springboot4-thirdparty-compat",
++    "springboot4-grpc"
++  ],
++  "blockers": [],
++  "risks": [
++    {
++      "dependency": "org.springframework.security.oauth.boot:spring-security-oauth2-autoconfigure",
++      "severity": "RISK",
++      "issue": "Spring Security OAuth2 (legacy) is EOL; @EnableResourceServer / ResourceServerConfigurerAdapter do not exist in Spring Security 7. Migrate to spring-boot-starter-security-oauth2-resource-server with a SecurityFilterChain bean."
++    },
++    {
++      "dependency": "org.springframework.security:spring-security-jwt:1.0.9.RELEASE",
++      "severity": "RISK",
++      "issue": "EOL; superseded by Nimbus JOSE support inside spring-security-oauth2-jose (pulled in by the resource-server starter)."
++    },
++    {
++      "dependency": "org.springframework.cloud:spring-cloud-starter-oauth2:2.0.1.RELEASE",
++      "severity": "RISK",
++      "issue": "Spring Cloud Security / OAuth2 starter was removed after Spring Cloud 2020; no Boot 4 coordinate exists. Functionality is now provided by the Boot resource-server starter."
++    },
++    {
++      "dependency": "org.mybatis:mybatis-spring:1.2.2",
++      "severity": "RISK",
++      "issue": "Requires mybatis-spring 4.1.0 (built against Spring Framework 7.0.x) for Boot 4."
++    },
++    {
++      "dependency": "mysql:mysql-connector-java:8.0.11",
++      "severity": "RISK",
++      "issue": "Coordinate relocated to com.mysql:mysql-connector-j (managed by the Boot 4 BOM)."
++    },
++    {
++      "dependency": "Spring Boot 2.1.x baseline",
++      "severity": "RISK",
++      "issue": "Boot 2.x -> 4.x jump requires a javax->jakarta namespace sweep plus Boot 2.x property/API renames in addition to the standard 3.x->4.x checklist."
++    }
++  ],
++  "recommendations": {
++    "use_bridges": true,
++    "extended_timeout": true,
++    "manual_review_areas": [
++      "Boot 2.x->4.x jump requires javax->jakarta namespace sweep plus Boot 2.x property renames in addition to the standard 3.x->4.x checklist",
++      "OAuth2 resource-server rewrite: the legacy @EnableResourceServer chain is replaced by a SecurityFilterChain; token material must still be supplied via spring.security.oauth2.resourceserver.* before deployment",
++      "CSRF/stateless session semantics previously implied by @EnableResourceServer must now be declared explicitly in the SecurityFilterChain",
++      "MVCConfig keeps @EnableWebMvc, which disables Spring Boot WebMvc auto-configuration; behaviour preserved but worth a human look",
++      "No test sources exist, so there is no automated regression gate for this migration"
++    ]
++  }
++}
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/Application.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/Application.java
+index 64719f3..f7851b9 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/Application.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/Application.java
+@@ -21,10 +21,11 @@ package com.monoToMicro;
+ import org.springframework.boot.SpringApplication;
+ 
+ import org.springframework.boot.autoconfigure.SpringBootApplication;
++import org.springframework.context.annotation.Bean;
+ import org.springframework.context.annotation.Configuration;
+ import org.springframework.http.HttpMethod;
+-import org.springframework.security.config.annotation.web.builders.WebSecurity;
+-import org.springframework.security.config.annotation.web.configuration.WebSecurityConfigurerAdapter;
++import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
++import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+ import org.springframework.web.servlet.config.annotation.CorsRegistry;
+ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+ 
+@@ -47,10 +48,13 @@ public class Application {
+     }
+ 
+     @Configuration
+-    public static class CorsOptionsRequestSecurityConfigurationAdapter extends WebSecurityConfigurerAdapter {
+-        @Override
+-        public void configure(WebSecurity web) throws Exception {
+-            web.ignoring().antMatchers(HttpMethod.OPTIONS, "/**"); //workaround to get CORS working with this old version, not recommended for production usage!
++    public static class CorsOptionsRequestSecurityConfigurationAdapter {
++        // Spring Security 7 removed WebSecurityConfigurerAdapter; the equivalent of
++        // web.ignoring().antMatchers(...) is a WebSecurityCustomizer bean.
++        @Bean
++        public WebSecurityCustomizer corsOptionsWebSecurityCustomizer() {
++            return web -> web.ignoring().requestMatchers(
++                    PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.OPTIONS, "/**")); //workaround to get CORS working with this old version, not recommended for production usage!
+         }
+ 
+     }
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/config/MVCConfig.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/config/MVCConfig.java
+index 652fe0b..b65a270 100755
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/config/MVCConfig.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/config/MVCConfig.java
+@@ -24,13 +24,13 @@ import org.springframework.context.annotation.ComponentScan;
+ import org.springframework.context.annotation.Configuration;
+ import org.springframework.web.servlet.config.annotation.CorsRegistry;
+ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+-import org.springframework.web.servlet.config.annotation.WebMvcConfigurerAdapter;
++import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+ 
+ 
+ @Configuration
+ @EnableWebMvc
+ @ComponentScan(basePackages = { "com.monoToMicro.rest.controller","com.monoToMicro.core" })
+-public class MVCConfig extends WebMvcConfigurerAdapter {
++public class MVCConfig implements WebMvcConfigurer {
+ 
+ 	@Override
+     public void addCorsMappings(CorsRegistry registry) {
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/CoreModel.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/CoreModel.java
+index 6484653..f4466f6 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/CoreModel.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/CoreModel.java
+@@ -23,14 +23,16 @@ import java.io.Serializable;
+ import org.joda.time.DateTime;
+ 
+ import com.fasterxml.jackson.annotation.JsonIgnore;
+-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
++import com.fasterxml.jackson.annotation.JsonInclude;
+ 
+ /**
+  * 
+  * @author nirozeri
+  * 
+  */
+-@JsonSerialize(include = JsonSerialize.Inclusion.NON_NULL)
++// Jackson 3 removed the deprecated JsonSerialize#include attribute; @JsonInclude
++// is the supported equivalent of @JsonSerialize(include = Inclusion.NON_NULL).
++@JsonInclude(JsonInclude.Include.NON_NULL)
+ public class CoreModel implements Serializable{
+ 
+ 	@JsonIgnore
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/User.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/User.java
+index 5c84812..a161b5d 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/User.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/User.java
+@@ -18,9 +18,9 @@
+ 
+ package com.monoToMicro.core.model;
+ 
+-import javax.validation.constraints.Email;
+-import javax.validation.constraints.NotNull;
+-import javax.validation.constraints.Size;
++import jakarta.validation.constraints.Email;
++import jakarta.validation.constraints.NotNull;
++import jakarta.validation.constraints.Size;
+ 
+ import com.fasterxml.jackson.annotation.JsonIgnore;
+ import com.fasterxml.jackson.annotation.JsonInclude;
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/HealthController.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/HealthController.java
+index 4ea06bf..cd79f34 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/HealthController.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/HealthController.java
+@@ -26,8 +26,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
+ import org.springframework.stereotype.Controller;
+ import org.springframework.web.bind.annotation.*;
+ 
+-import com.fasterxml.jackson.databind.JsonNode;
+-import com.fasterxml.jackson.databind.ObjectMapper;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
+ import software.amazon.awssdk.imds.Ec2MetadataClient;
+ import com.monoToMicro.core.services.HealthService;
+ 
+@@ -58,16 +58,16 @@ public class HealthController{
+ 		// safer direction, and matches the hardened MetadataOptions in the
+ 		// accompanying infrastructure.
+ 		try {
+-			JsonNode doc = new ObjectMapper().readTree(
++			JsonNode doc = JsonMapper.builder().build().readTree(
+ 					Ec2MetadataClient.create()
+ 							.get("/latest/dynamic/instance-identity/document")
+ 							.asString());
+ 			if(doc!=null) {
+-				String accountId = doc.path("accountId").asText();
+-				String az = doc.path("availabilityZone").asText();
+-				String instanceID = doc.path("instanceId").asText();
+-				String instanceType = doc.path("instanceType").asText();
+-				String region = doc.path("region").asText();
++				String accountId = doc.path("accountId").asString();
++				String az = doc.path("availabilityZone").asString();
++				String instanceID = doc.path("instanceId").asString();
++				String instanceType = doc.path("instanceType").asString();
++				String region = doc.path("region").asString();
+ 				
+ 				String infoStr = "accountId: "+accountId+'\n'+'\r';
+ 				infoStr += "az: "+az+'\n'+'\r';
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/UserController.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/UserController.java
+index c13566e..b74865e 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/UserController.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/UserController.java
+@@ -7,7 +7,7 @@ package com.monoToMicro.rest.controller;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+-import javax.validation.Valid;
++import jakarta.validation.Valid;
+ 
+ import org.springframework.security.access.prepost.PreAuthorize;
+ import org.springframework.stereotype.Controller;
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/ResourceServerConfig.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/ResourceServerConfig.java
+index 88483f0..a2c9c76 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/ResourceServerConfig.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/ResourceServerConfig.java
+@@ -18,12 +18,17 @@
+ 
+ package com.monoToMicro.security;
+ 
++import org.springframework.beans.factory.ObjectProvider;
++import org.springframework.context.annotation.Bean;
+ import org.springframework.context.annotation.Configuration;
+ import org.springframework.http.HttpMethod;
+-import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
++import org.springframework.security.config.Customizer;
++import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+-import org.springframework.security.oauth2.config.annotation.web.configuration.EnableResourceServer;
+-import org.springframework.security.oauth2.config.annotation.web.configuration.ResourceServerConfigurerAdapter;
++import org.springframework.security.config.http.SessionCreationPolicy;
++import org.springframework.security.oauth2.jwt.JwtDecoder;
++import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
++import org.springframework.security.web.SecurityFilterChain;
+ 
+ /**
+  * Deny-by-default resource-server authorization chain.
+@@ -40,23 +45,25 @@ import org.springframework.security.oauth2.config.annotation.web.configuration.R
+  * {@code com.monoToMicro.Application.CorsOptionsRequestSecurityConfigurationAdapter}
+  * (which calls {@code web.ignoring().antMatchers(HttpMethod.OPTIONS, "/**")}).
+  *
+- * NOTE: {@code @EnableResourceServer} is retained so the application remains an
+- * OAuth2 resource server, but token-validation material (JWK set URI / token
+- * store) MUST be supplied out-of-band via standard Spring Boot properties
+- * (e.g. {@code security.oauth2.resource.jwk.key-set-uri} or
+- * {@code security.oauth2.resource.jwt.key-value}) before deployment. Without
+- * that material no caller can authenticate and all protected routes will
++ * NOTE: the application remains an OAuth2 resource server, but token-validation
++ * material MUST be supplied out-of-band via standard Spring Boot properties
++ * before deployment. As of the Spring Boot 4 / Spring Security 7 migration the
++ * legacy {@code @EnableResourceServer} annotation no longer exists and the
++ * property namespace is {@code spring.security.oauth2.resourceserver.jwt.*}
++ * (e.g. {@code .jwk-set-uri} or {@code .public-key-location}), which Boot uses
++ * to auto-configure the {@link JwtDecoder} consumed below. Without that
++ * material no caller can authenticate and all protected routes will
+  * return 401 — this is the intended fail-closed posture, strictly safer than
+  * the previous fail-open behavior and matches the remediation guidance
+  * attached to the finding.
+  */
+ @Configuration
+-@EnableResourceServer
+-@EnableGlobalMethodSecurity(prePostEnabled = true)
+-public class ResourceServerConfig extends ResourceServerConfigurerAdapter {
++@EnableMethodSecurity
++public class ResourceServerConfig {
+ 
+-	@Override
+-	public void configure(HttpSecurity http) throws Exception {
++	@Bean
++	public SecurityFilterChain resourceServerFilterChain(HttpSecurity http,
++			ObjectProvider<JwtDecoder> jwtDecoderProvider) throws Exception {
+ 		// RECONCILIATION (hand-authored, not generated by AWS Continuum).
+ 		//
+ 		// PR #25 made this chain deny-by-default with .anyRequest().authenticated().
+@@ -64,12 +71,12 @@ public class ResourceServerConfig extends ResourceServerConfigurerAdapter {
+ 		// check that issues an HMAC-signed session token, verified inside the
+ 		// controllers via SessionTokenService.
+ 		//
+-		// Each fix is correct alone and they do not compose. @EnableResourceServer
+-		// means .authenticated() is satisfied only by an OAuth2 resource-server
+-		// token, and no token material is configured - so PR #25's chain rejects
+-		// PR #21's bearer tokens, and rejects POST /user/login itself. The caller
+-		// cannot obtain the token the application now requires. The merged result
+-		// was an application that could serve nothing but the liveness probe.
++		// Each fix is correct alone and they do not compose. The resource-server
++		// configuration means .authenticated() is satisfied only by an OAuth2
++		// resource-server token, and no token material is configured - so PR #25's
++		// chain rejects PR #21's bearer tokens, and rejects POST /user/login itself.
++		// The caller cannot obtain the token the application now requires. The merged
++		// result was an application that could serve nothing but the liveness probe.
+ 		//
+ 		// The reconciliation permits exactly the endpoints that establish or carry
+ 		// their own credential, and leaves everything else deny-by-default:
+@@ -92,15 +99,38 @@ public class ResourceServerConfig extends ResourceServerConfigurerAdapter {
+ 		// The three deny-by-default endpoints were themselves reported findings, so
+ 		// failing them closed is the intended outcome rather than a regression.
+ 		http
+-			.authorizeRequests()
+-				.antMatchers(HttpMethod.GET, "/health/ishealthy").permitAll()
+-				.antMatchers(HttpMethod.POST, "/user", "/user/login").permitAll()
+-				.antMatchers(HttpMethod.GET, "/unicorns").permitAll()
+-				.antMatchers("/unicorns/basket/**").permitAll()
+-				.antMatchers(HttpMethod.POST, "/unicorns/basket").permitAll()
+-				.antMatchers(HttpMethod.DELETE, "/unicorns/basket").permitAll()
+-				.anyRequest().authenticated()
+-			.and()
+-				.cors();
++			.authorizeHttpRequests(authorize -> authorize
++				.requestMatchers(HttpMethod.GET, "/health/ishealthy").permitAll()
++				.requestMatchers(HttpMethod.POST, "/user", "/user/login").permitAll()
++				.requestMatchers(HttpMethod.GET, "/unicorns").permitAll()
++				.requestMatchers("/unicorns/basket/**").permitAll()
++				.requestMatchers(HttpMethod.POST, "/unicorns/basket").permitAll()
++				.requestMatchers(HttpMethod.DELETE, "/unicorns/basket").permitAll()
++				.anyRequest().authenticated())
++			.cors(Customizer.withDefaults())
++			// Declared explicitly because Spring Security 7 has no
++			// @EnableResourceServer to imply it: the legacy resource-server
++			// configuration disabled CSRF and ran statelessly. Preserving both keeps
++			// the permitted POST/DELETE routes above reachable by token-bearing,
++			// cookie-less API clients exactly as before.
++			.csrf(csrf -> csrf.disable())
++			.sessionManagement(session -> session
++				.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
++			// Keeps the documented 401 (rather than 403) for unauthenticated calls to
++			// the deny-by-default routes even before token material is configured;
++			// previously the resource-server configuration installed this entry point.
++			.exceptionHandling(exceptions -> exceptions
++				.authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint()));
++
++		// Wire bearer-token validation into this chain only when token material has
++		// actually been configured. Declaring oauth2ResourceServer() unconditionally
++		// would fail context startup with no JwtDecoder available, which would turn
++		// the intended fail-closed 401 into a dead application.
++		JwtDecoder jwtDecoder = jwtDecoderProvider.getIfAvailable();
++		if (jwtDecoder != null) {
++			http.oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.decoder(jwtDecoder)));
++		}
++
++		return http.build();
+ 	}
+ }
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/SessionTokenService.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/SessionTokenService.java
+index 4876ba4..ea6ded4 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/SessionTokenService.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/SessionTokenService.java
+@@ -11,7 +11,7 @@ import java.security.SecureRandom;
+ import java.security.InvalidKeyException;
+ import java.util.Base64;
+ 
+-import javax.annotation.PostConstruct;
++import jakarta.annotation.PostConstruct;
+ import javax.crypto.Mac;
+ import javax.crypto.spec.SecretKeySpec;
+ 

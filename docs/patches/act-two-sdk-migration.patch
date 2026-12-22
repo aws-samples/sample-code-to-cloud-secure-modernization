@@ -1,0 +1,96 @@
+diff --git a/MonoToMicroLegacy/build.gradle b/MonoToMicroLegacy/build.gradle
+index 09f6906..48afcf3 100755
+--- a/MonoToMicroLegacy/build.gradle
++++ b/MonoToMicroLegacy/build.gradle
+@@ -69,6 +69,17 @@ dependencies {
+     //added geo pack
+     //compile 'com.javadocmd:simplelatlng:1.3.0'
+     
++    // joda-time, declared explicitly as of the SDK v1 -> v2 migration.
++    //
++    // It was previously COMMENTED OUT here (see the line below) and the build
++    // still worked, because com.amazonaws:aws-java-sdk pulled joda-time
++    // transitively at 2.8.1 -> 2.10.2. CoreModel and DateTimeTypeHandler import
++    // org.joda.time directly, so the application was compiling against an
++    // undeclared dependency at a version chosen by the AWS SDK.
++    //
++    // Dropping the v1 uber-jar removed it and broke the build. Pinned here at
++    // 2.10.2 - the version it actually resolved to - so behaviour is unchanged.
++    implementation 'joda-time:joda-time:2.10.2'
+     //added joda time
+     //compile 'joda-time:joda-time:2.3'
+     
+@@ -76,10 +87,12 @@ dependencies {
+ 	implementation  'javax.mail:mail:1.4.7'
+     
+     //AWS SDK
+-	implementation  'com.amazonaws:aws-java-sdk:1.11.567'
+-	implementation  'com.amazonaws:aws-java-sdk-s3:1.11.567'
+-	implementation  'com.amazonaws:aws-java-sdk-core:1.11.567'
+-	implementation group: 'com.amazonaws', name: 'aws-java-sdk-osgi', version: '1.11.567'
++	implementation  'software.amazon.awssdk:s3:2.46.5'
++	implementation  'software.amazon.awssdk:aws-core:2.46.5'
++	// The entire AWS surface this application uses is EC2 instance metadata,
++	// in one method of HealthController. v2 splits that into its own module.
++	implementation 'software.amazon.awssdk:imds:2.46.5'
++	implementation 'software.amazon.awssdk:apache-client:2.46.5'
+     
+     //runtime 'com.javadocmd:simplelatlng:1.3.0'
+ }
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/HealthController.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/HealthController.java
+index 8e8950b..4ea06bf 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/HealthController.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/HealthController.java
+@@ -26,8 +26,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
+ import org.springframework.stereotype.Controller;
+ import org.springframework.web.bind.annotation.*;
+ 
+-import com.amazonaws.util.EC2MetadataUtils;
+-import com.amazonaws.util.EC2MetadataUtils.InstanceInfo;
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import software.amazon.awssdk.imds.Ec2MetadataClient;
+ import com.monoToMicro.core.services.HealthService;
+ 
+ @Controller
+@@ -41,15 +42,32 @@ public class HealthController{
+ 	@RequestMapping(method = RequestMethod.GET, value = "/ping")
+ 	public ResponseEntity<String> ping() {
+ 		
++		// MIGRATION NOTE (AWS SDK for Java v1 -> v2).
++		//
++		// The AWS v2-migration OpenRewrite recipe does NOT rewrite this call:
++		// EC2MetadataUtils is on its documented unsupported list, so it rewrote
++		// the build coordinates and left this method alone. This port is by hand.
++		//
++		// v1 EC2MetadataUtils.getInstanceInfo() returned a typed InstanceInfo.
++		// v2 has no equivalent accessor: Ec2MetadataClient returns the raw
++		// instance-identity document, which is parsed here.
++		//
++		// BEHAVIOUR CHANGE, deliberate and worth knowing: the v2 IMDS client is
++		// IMDSv2-only with no IMDSv1 fallback. On an instance where IMDSv2 is not
++		// available this now fails rather than silently succeeding - which is the
++		// safer direction, and matches the hardened MetadataOptions in the
++		// accompanying infrastructure.
+ 		try {
+-			InstanceInfo instanceInfo = EC2MetadataUtils.getInstanceInfo();
+-			if(instanceInfo!=null) {
+-				String info = instanceInfo.toString();		
+-				String accountId = instanceInfo.getAccountId();
+-				String az = instanceInfo.getAvailabilityZone();
+-				String instanceID = instanceInfo.getInstanceId();
+-				String instanceType = instanceInfo.getInstanceType();
+-				String region = instanceInfo.getRegion();
++			JsonNode doc = new ObjectMapper().readTree(
++					Ec2MetadataClient.create()
++							.get("/latest/dynamic/instance-identity/document")
++							.asString());
++			if(doc!=null) {
++				String accountId = doc.path("accountId").asText();
++				String az = doc.path("availabilityZone").asText();
++				String instanceID = doc.path("instanceId").asText();
++				String instanceType = doc.path("instanceType").asText();
++				String region = doc.path("region").asText();
+ 				
+ 				String infoStr = "accountId: "+accountId+'\n'+'\r';
+ 				infoStr += "az: "+az+'\n'+'\r';

@@ -1,0 +1,386 @@
+# Deploy target: <app-under-test repo>/.github/workflows/cloud-modernization.yml
+#
+# Runs the act-two migration on GitHub's runners instead of a laptop, so the
+# result is reproducible by a reader and the record outlives the machine.
+#
+# Why the CLI rather than continuous modernization: `atx custom def exec` runs
+# a transformation against exactly the tree you check out, with no source token
+# and no compute to provision. Continuous modernization (`atx ct`, or the AWS
+# Transform web application) can also run these transformations as a
+# remediation, but only on EC2 or AWS Batch compute you provision -- its
+# AWS-managed mode runs analyses only. See docs/act-two-results.md section 1.
+#
+# Setup, once per repository:
+#   1. Deploy infra/github-oidc-role.yaml and set the repository VARIABLE
+#      AWS_ROLE_ARN to its RoleArn output. Check first whether the repository
+#      uses immutable OIDC subjects; the template header explains why it matters.
+#   2. To let the last step open a pull request, enable "Allow GitHub Actions to
+#      create and approve pull requests" (Settings > Actions > General). It is
+#      off by default. Without it the branch is still pushed and the run warns
+#      with a compare URL instead of failing.
+#   3. Copy scripts/ to .github/scripts/ alongside this file.
+#
+# Cost: AWS Transform custom bills per agent-minute ($0.035 at the time of
+# writing; see the AWS Transform pricing page). The local framework leg used
+# roughly 55 agent-minutes, about two dollars.
+# This is manual-dispatch only for that reason -- never on push.
+
+name: Cloud modernization (AWS Transform custom)
+
+on:
+  workflow_dispatch:
+    inputs:
+      legs:
+        description: Which migration legs to run
+        type: choice
+        default: both
+        options:
+          - both
+          - sdk-only
+          - framework-only
+      limit_minutes:
+        description: Per-leg budget for atx --limit (exit 2 = budget spent, resumable)
+        type: string
+        default: '180'
+      open_pr:
+        description: Open a pull request with the result
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-modernization
+  cancel-in-progress: false
+
+env:
+  APP_DIR: MonoToMicroLegacy
+  BUILD_CMD: ./gradlew bootJar
+  # grype is installed from its release tarball and checked against this
+  # digest, not by piping an install script from a moving branch into a shell.
+  # The digest was read from grype_0.121.0_checksums.txt and confirmed by
+  # hashing the downloaded tarball independently.
+  GRYPE_VERSION: 0.121.0
+  GRYPE_SHA256: 64e07133d3486115de647a66581461dccf5c732748a0a3119077395565f15519  # pragma: allowlist secret (public release checksum)
+  # atx kills a child shell at ATX_SHELL_TIMEOUT seconds (default 900).
+  # A cold Gradle build on a fresh runner exceeds that comfortably.
+  ATX_SHELL_TIMEOUT: '2700'
+
+# Two jobs, split on purpose.
+#
+# `modernize` runs an AI agent with every tool call trusted (atx -t). It holds
+# AWS credentials scoped to transform-custom, and a repository token that can
+# only READ: checkout does not persist it, so nothing the agent runs can push.
+# Its commits leave the job as a git bundle artifact.
+#
+# `publish` runs no agent and holds no AWS credentials. It is the only job with
+# a token that can write, and all it does is push the bundle to a new branch
+# and open a pull request. Merging stays a human decision.
+jobs:
+  modernize:
+    name: Run both legs and measure (agent, read-only token)
+    runs-on: ubuntu-latest
+    timeout-minutes: 420
+    permissions:
+      id-token: write   # mint the OIDC token for AssumeRoleWithWebIdentity
+      contents: read
+    outputs:
+      changed: ${{ steps.bundle.outputs.changed }}
+      base_sha: ${{ steps.start.outputs.base_sha }}
+
+    steps:
+      - name: Check out the pre-migration tree
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: the bundle step diffs against the base commit, and
+          # the agent reads git log to understand the project.
+          fetch-depth: 0
+          # The agent runs shell commands with every tool call trusted. A
+          # persisted token in .git/config would be readable by it.
+          persist-credentials: false
+
+      - name: Record the starting point
+        id: start
+        env:
+          LEGS: ${{ inputs.legs }}
+          LIMIT_MINUTES: ${{ inputs.limit_minutes }}
+        run: |
+          set -euo pipefail
+          # Inputs arrive through env, never as a template expression inside the
+          # script, so a crafted input value cannot become shell syntax.
+          case "$LIMIT_MINUTES" in
+            ''|*[!0-9]*) echo "::error::limit_minutes must be a whole number"; exit 1 ;;
+          esac
+          BASE="$(git rev-parse HEAD)"
+          echo "base_sha=$BASE" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/metrics"
+          {
+            echo "## Cloud modernization run"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Base commit | \`${BASE}\` |"
+            echo "| Legs | ${LEGS} |"
+            echo "| Per-leg budget | ${LIMIT_MINUTES} min |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Both JDKs up front. The baseline is Spring Boot 2.1, which will not
+      # even start on 17+; the framework leg targets a current Boot that needs
+      # 21. setup-java exports JAVA_HOME_<version>_X64 for each.
+      - name: Install Corretto 11 and 21
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: corretto
+          java-version: |
+            11
+            21
+          cache: gradle
+
+      - name: Install grype
+        run: |
+          set -euo pipefail
+          url="https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/grype.tgz" "$url"
+          echo "${GRYPE_SHA256}  $RUNNER_TEMP/grype.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/grype.tgz" -C "$RUNNER_TEMP/bin" grype
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Measure the baseline
+        env:
+          PHASE: before
+        run: bash .github/scripts/measure.sh
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Install the AWS Transform CLI
+        run: |
+          set -euo pipefail
+          # AWS's published installer. It verifies the archive's checksum
+          # itself before extracting, and installs into ~/.local without root.
+          curl -fsSL https://transform-cli.awsstatic.com/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          # Deliberately NOT running `atx --version` here. It requires AWS
+          # credentials and exits 1 with "Failed to load AWS credentials" --
+          # a version flag that cannot answer before you authenticate. So the
+          # only safe place to assert the binary works is after the OIDC step
+          # below, which is where it now happens.
+          test -x "$HOME/.local/bin/atx"
+
+      # Short-lived web-identity credentials. No access key exists to leak.
+      - name: Assume the Transform role via OIDC
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: cloud-modernization-${{ github.run_id }}
+          # The default is one hour. Two legs of up to 180 agent-minutes each
+          # would outlive it; the role allows up to seven hours, the job timeout.
+          role-duration-seconds: 25200
+
+      - name: Identify the transformation catalog
+        run: |
+          set -euo pipefail
+          git config user.name  "aws-transform-ci"
+          git config user.email "aws-transform-ci@users.noreply.github.com"
+          # First point at which `atx --version` can succeed, because it needs
+          # credentials. Note it reports the installing tool manager's version
+          # rather than atx's own, so the installer's own output above is the
+          # authoritative record of what was installed.
+          atx --version
+          # Confirm the two definitions exist and print their dates, so the run
+          # records which revision of each recipe produced the result. Only
+          # the two definitions this workflow runs are written out.
+          atx custom def list --json > "$RUNNER_TEMP/catalog.json"
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          d = json.load(open(os.environ['RUNNER_TEMP'] + '/catalog.json'))
+          want = {'AWS/java-aws-sdk-v1-to-v2', 'AWS/spring-boot-version-upgrade'}
+          print("\n### Transformation definitions used\n")
+          print("| Definition | Last updated |"); print("|---|---|")
+          for t in d.get('transformations') or []:
+              n = t.get('name') or t.get('transformationName')
+              if n in want:
+                  print(f"| `{n}` | {t.get('lastUpdatedTime') or t.get('updatedAt') or 'unknown'} |")
+          PY
+
+      - name: 'Leg 1 — AWS SDK for Java v1 to v2'
+        if: inputs.legs == 'both' || inputs.legs == 'sdk-only'
+        env:
+          LIMIT_MINUTES: ${{ inputs.limit_minutes }}
+        run: bash .github/scripts/run-leg.sh AWS/java-aws-sdk-v1-to-v2
+
+      # Removing the aws-java-sdk uber-jar in leg 1 un-hides an undeclared
+      # org.joda.time import that only a compile can find. It is deliberately
+      # left unfixed in the input: whether the agent discovers it from the
+      # build output is worth measuring. (On 2026-11-11 it did.)
+      - name: 'Leg 2 — Spring Boot and JDK upgrade'
+        if: inputs.legs == 'both' || inputs.legs == 'framework-only'
+        env:
+          LIMIT_MINUTES: ${{ inputs.limit_minutes }}
+        run: bash .github/scripts/run-leg.sh AWS/spring-boot-version-upgrade
+
+      - name: Measure the result
+        env:
+          PHASE: after
+        run: bash .github/scripts/measure.sh
+
+      - name: Compare
+        run: bash .github/scripts/compare.sh
+
+      - name: Collect the worklogs
+        if: always()
+        run: |
+          set -uo pipefail
+          # atx writes a per-execution worklog. On a laptop this is the only
+          # record that exists; collecting it here is what makes the run
+          # auditable after the runner is destroyed.
+          #
+          # NOT `set -e`: this step runs with if: always(), so it also runs
+          # when the legs never executed and ~/.aws/atx/custom does not exist.
+          # Under `set -e` with pipefail, find's non-zero exit on a missing
+          # directory failed the pipeline and turned a diagnostic step into a
+          # second red X that obscured the real failure above it.
+          mkdir -p "$RUNNER_TEMP/metrics/worklogs"
+          if [ ! -d "$HOME/.aws/atx/custom" ]; then
+            echo "No atx execution directory: the transformation legs did not run."
+            exit 0
+          fi
+          find "$HOME/.aws/atx/custom" -name 'worklog.log' -print0 2>/dev/null \
+            | while IFS= read -r -d '' f; do
+                d="$(basename "$(dirname "$(dirname "$f")")")"
+                cp "$f" "$RUNNER_TEMP/metrics/worklogs/$d-worklog.log"
+              done
+          find "$HOME/.aws/atx/custom" -name 'migration-results.yaml' -print0 2>/dev/null \
+            | while IFS= read -r -d '' f; do
+                d="$(basename "$(dirname "$(dirname "$f")")")"
+                cp "$f" "$RUNNER_TEMP/metrics/worklogs/$d-migration-results.yaml"
+              done
+          # The worklogs record the agent's shell commands and their output. If
+          # the agent ever printed its environment, the live AWS session would be
+          # in an artifact that anyone who can read this repository can download.
+          # GitHub masks secrets in the step log, not in uploaded files, so the
+          # three credential values are removed here before upload.
+          # Literal replacement in Python, not sed: session tokens contain / + =
+          # and escaping an arbitrary secret for a regex is where redaction fails.
+          python3 - "$RUNNER_TEMP/metrics/worklogs" <<'PY'
+          import os, pathlib, sys
+          secrets = {k: os.environ.get(k, "") for k in
+                     ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN")}
+          secrets = {k: v for k, v in secrets.items() if v}
+          for f in pathlib.Path(sys.argv[1]).rglob("*"):
+              if not f.is_file():
+                  continue
+              text = f.read_text(errors="replace")
+              for k, v in secrets.items():
+                  text = text.replace(v, f"[REDACTED-{k}]")
+              if any(v in text for v in secrets.values()):
+                  sys.exit(f"credential survived redaction in {f}")
+              f.write_text(text)
+          PY
+          ls -la "$RUNNER_TEMP/metrics/worklogs" 2>/dev/null || echo "no worklogs found"
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cloud-modernization-${{ github.run_id }}
+          path: ${{ runner.temp }}/metrics
+          retention-days: 30
+
+      # The agents' commits leave this job as data, not as a push.
+      - name: Bundle the agents' commits
+        id: bundle
+        if: success()
+        env:
+          BASE_SHA: ${{ steps.start.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet "$BASE_SHA" HEAD; then
+            echo "The agents committed nothing."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git bundle create "$RUNNER_TEMP/migration.bundle" "${BASE_SHA}..HEAD"
+          git bundle verify "$RUNNER_TEMP/migration.bundle"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the bundle
+        if: success() && steps.bundle.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: migration-bundle-${{ github.run_id }}
+          path: ${{ runner.temp }}/migration.bundle
+          retention-days: 7
+
+  publish:
+    name: Push the branch and open a pull request (no agent, no AWS access)
+    needs: modernize
+    if: inputs.open_pr && needs.modernize.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write       # push the migration branch
+      pull-requests: write  # open the pull request
+    steps:
+      - name: Check out the base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.modernize.outputs.base_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: migration-bundle-${{ github.run_id }}
+          path: ${{ runner.temp }}/bundle
+
+      - name: Push the branch and open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ needs.modernize.outputs.base_sha }}
+          LEGS: ${{ inputs.legs }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          BRANCH="cloud-modernization/${GITHUB_RUN_ID}"
+          git bundle verify "$RUNNER_TEMP/bundle/migration.bundle"
+          git fetch "$RUNNER_TEMP/bundle/migration.bundle" "HEAD:refs/heads/${BRANCH}"
+          # The bundle must extend exactly the commit the agents started from.
+          git merge-base --is-ancestor "$BASE_SHA" "refs/heads/${BRANCH}"
+          # Credentials for this one push, from GH_TOKEN, instead of a token
+          # persisted into .git/config by checkout.
+          gh auth setup-git
+          git push origin "refs/heads/${BRANCH}:refs/heads/${BRANCH}"
+          {
+            echo "Ran the act-two migration on GitHub's runners rather than a laptop."
+            echo
+            echo "- Base: \`${BASE_SHA}\`"
+            echo "- Legs: ${LEGS}"
+            echo "- Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo
+            echo "Measurements and the atx worklogs are attached to that run as"
+            echo "artifacts. Advisory counts move with the grype database, so the"
+            echo "database build date is recorded in the run summary and must be"
+            echo "restated alongside any re-run."
+            echo
+            echo "Commits below are the agents' own, not hand-written."
+          } > "$RUNNER_TEMP/pr-body.md"
+          # The base branch comes from the event: actions/checkout does not
+          # create origin/HEAD, so resolving it would fail after the push.
+          #
+          # Opening a PR also needs the repository setting "Allow GitHub Actions
+          # to create and approve pull requests" (Settings > Actions > General).
+          # It is off by default. When it is off, the branch is still pushed and
+          # this step warns with the compare URL instead of failing the run.
+          if ! gh pr create \
+              --base "$DEFAULT_BRANCH" \
+              --head "$BRANCH" \
+              --title "Cloud modernization: ${LEGS} (run ${GITHUB_RUN_ID})" \
+              --body-file "$RUNNER_TEMP/pr-body.md"; then
+            echo "::warning title=Pull request not opened::The branch ${BRANCH} was pushed, but the pull request could not be created. If the repository does not allow GitHub Actions to create pull requests, open it by hand: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${DEFAULT_BRANCH}...${BRANCH}"
+          fi

@@ -1,0 +1,27 @@
+{
+ "derivedFrom": "grype -o json, run 2026-11-11 on GitHub Actions; projected to the same fields as grype-before.slim.json so the two compare directly. The raw file carries the runner's checkout path, which names a private repository.",
+ "descriptor": {
+  "name": "grype",
+  "version": "0.121.0",
+  "db": {
+   "schemaVersion": "v6.1.10",
+   "from": "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.10_2026-11-10T00:20:15Z_1794291680.tar.zst?checksum=sha256%3Af536af5882d8e03ad3e3ea5b32b3fc1965d55321ddab67ad7a5d7aeec3725190",
+   "built": "2026-11-10T06:21:20Z",
+   "path": "/home/runner/.cache/grype/db/6/vulnerability.db",
+   "valid": true
+  },
+  "timestamp": "2026-11-11T05:29:24.336941149Z"
+ },
+ "matches": [
+  {
+   "id": "GHSA-crwc-vw2r-qr6m",
+   "severity": "Medium",
+   "package": "ognl",
+   "version": "3.4.2",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-113730"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+initscript {
+  repositories { maven { url "https://plugins.gradle.org/m2" } }
+  dependencies { classpath("org.openrewrite:plugin:7.15.0") }
+}
+rootProject {
+  plugins.apply(org.openrewrite.gradle.RewritePlugin)
+  dependencies {
+    rewrite("software.amazon.awssdk:v2-migration:2.46.7")
+    rewrite("org.openrewrite.recipe:rewrite-spring:6.9.0")
+    rewrite("org.openrewrite.recipe:rewrite-migrate-java:3.12.0")
+  }
+  afterEvaluate { if (repositories.isEmpty()) { repositories { mavenCentral() } } }
+}

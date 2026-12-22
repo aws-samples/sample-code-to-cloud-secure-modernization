@@ -31,13 +31,48 @@ To send us a pull request, please:
 
 1. Fork the repository.
 2. Modify the source; please focus on the specific change you are contributing. If you also reformat all the code, it will be hard for us to focus on your change.
-3. Ensure local tests pass.
+3. Ensure the checks pass (see "Running the checks locally" below).
 4. Commit to your fork using clear commit messages.
 5. Send us a pull request, answering any default questions in the pull request interface.
 6. Pay attention to any automated CI failures reported in the pull request, and stay involved in the conversation.
 
 GitHub provides additional document on [forking a repository](https://help.github.com/articles/fork-a-repo/) and
 [creating a pull request](https://help.github.com/articles/creating-a-pull-request/).
+
+### Running the checks locally
+
+```bash
+pip install pre-commit==4.6.0 cfn-lint==1.51.4 checkov==3.3.10 PyYAML==6.0.2
+pre-commit run --all-files      # detect-secrets, ShellCheck, YAML, whitespace, account-ID guard
+bash scripts/check.sh           # cfn-lint, checkov, shellcheck, actionlint, zizmor, pre-commit
+```
+
+The tool versions are pinned to the ones these checks were last run against.
+To move one, change the pin here, in `scripts/check.sh` and in the install comment at the
+top of `.pre-commit-config.yaml`, run both commands above,
+and say in the pull request which version you moved from and to.
+
+### Changes that need a second reviewer
+
+Some files decide where an application with known exploitable issues can be deployed and who
+can reach it. A pull request that touches any of them needs an approving review from a
+maintainer other than its author, and must say which entries in `docs/threat-model.md` it
+affects:
+
+* the deploy guard, the TTL check and teardown: `infra/guard.sh`, `infra/ttl-check.sh`,
+  `infra/teardown.sh`
+* network exposure, IAM and anything an adopter deploys: every template in `infra/`
+* the CI workflow and its scripts, and the OIDC role it assumes: `infra/github-actions/`,
+  `infra/github-oidc-role.yaml`
+
+Pull requests that vendor the application under test, add a default account to the deploy
+guard, or open public ingress by default will not be accepted.
+
+### Measurements
+
+Every number in `docs/` names how it was measured: tool, version, and for vulnerability counts
+the database build date. A pull request that changes a number must say what it re-measured
+and with what, and must not overwrite a dated observation: add a new dated one beside it.
 
 
 ## Finding contributions to work on

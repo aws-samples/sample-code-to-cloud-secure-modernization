@@ -1,0 +1,39 @@
+# Third-Party Licenses
+
+This project **does not include** (vendor, bundle or copy) any third-party source code or
+binary. Everything below is a *referenced* dependency: fetched from its canonical source,
+under its own license, when you run a script or workflow, and listed here so its licensing
+is visible first.
+
+## The application under test
+
+| | |
+|---|---|
+| Repository | `aws-samples/unishop-monolith-to-microservices` |
+| Pinned commit | `2ed240ac1740a49d936a596b71b54c3019e19e34` |
+| Fetched by | `legacy-app/fetch.sh` |
+| Sample code | MIT-0 (`LICENSE-SAMPLECODE` upstream) |
+| Documentation | CC-BY-SA-4.0 (`LICENSE` upstream) |
+
+The three files in `docs/patches/` are diffs against that repository's sample code, so they
+are modifications of MIT-0 code. **No upstream documentation, diagram, image or text is
+reproduced in this repository.** CC-BY-SA-4.0 carries attribution and ShareAlike conditions
+on adapted material; if you reproduce any upstream documentation, those conditions apply to
+what you reproduce.
+
+The application's own dependencies are resolved by its Gradle build from Maven Central under
+their own licenses. They are not redistributed here.
+
+## Tools fetched by the scripts and the workflow
+
+| Tool | Version | License | Fetched by |
+|---|---|---|---|
+| AWS Transform CLI (`atx`) | latest at run time | AWS Customer Agreement / AWS Service Terms | `infra/github-actions/workflows/cloud-modernization.yml` |
+| grype | 0.121.0, pinned by sha256 | Apache-2.0 | the same workflow |
+| OpenRewrite Gradle plugin | 7.15.0 | Apache-2.0 | `scripts/openrewrite-init.gradle` |
+| AWS SDK for Java v2 migration recipe (`software.amazon.awssdk:v2-migration`) | 2.46.7 | Apache-2.0 | the same init script |
+| Amazon Corretto | 11 and 21 | GPL-2.0 with Classpath Exception | `actions/setup-java` |
+| GitHub Actions: `actions/checkout`, `setup-java`, `setup-node`, `upload-artifact`, `download-artifact`; `aws-actions/configure-aws-credentials` | pinned by commit in the workflow | MIT | the workflow |
+
+Tools you install yourself to run the checks (`cfn-lint`, `checkov`, `shellcheck`,
+`detect-secrets`, `pre-commit`) are not fetched by anything in this repository.

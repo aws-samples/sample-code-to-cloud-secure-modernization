@@ -1,0 +1,9 @@
+# gitleaks configuration (also read by Probe). Keeps every default rule, and skips
+# detect-secrets baselines: their hashed_secret fields are SHA-1 hashes of strings already
+# audited as non-secrets, and the generic-api-key rule matches every one of them.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "detect-secrets baselines hold hashes of audited non-secrets"
+paths = ['''(^|/)\.secrets\.baseline$''']

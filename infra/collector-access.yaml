@@ -1,0 +1,130 @@
+AWSTemplateFormatVersion: '2010-09-09'
+
+Description: >-
+  IAM role that AWS Continuum assumes to authorize an environment's use of a
+  collector's inventory. Same-account case: the environment and the collector
+  both live in this account, so no collector resource policy is needed.
+
+# ---------------------------------------------------------------------------
+# Why this is a separate stack
+#
+# The collector and the environment are created through the Continuum API and
+# console; there are no AWS::Continuum::* CloudFormation resource types, so they
+# cannot be managed as IaC. This role is the one piece of the wiring that CAN be,
+# so it is, rather than being created by hand in the console and forgotten.
+#
+# The trust policy is scoped to one environment ARN on purpose. A role trusting
+# continuum.amazonaws.com with no SourceArn condition would let any environment
+# in this account read this collector's inventory. The condition pair
+# (aws:SourceAccount + aws:SourceArn) is what AWS documents as the confused-deputy
+# guard for this service, and it is required, not optional.
+# ---------------------------------------------------------------------------
+
+Parameters:
+  EnvironmentId:
+    Type: String
+    MinLength: 1
+    MaxLength: 64
+    AllowedPattern: '^[A-Za-z0-9]+$'
+    Description: >-
+      Continuum environment id that this role is allowed to represent. Scoping
+      the trust policy to a single environment is the confused-deputy control.
+
+  CollectorId:
+    Type: String
+    MinLength: 1
+    MaxLength: 64
+    AllowedPattern: '^[A-Za-z0-9]+$'
+    Description: >-
+      Continuum collector id whose inventory the environment may be authorized
+      against. The role gets GetCollectorDataAccessAuthorization on this
+      collector alone.
+
+  CollectorAccountId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([0-9]{12})?$'
+    Description: >-
+      Account that owns the collector. Leave empty for the same-account case,
+      which is the only case this stack is written for; a cross-account
+      collector would additionally need a resource policy on the collector that
+      this template does not manage.
+
+Conditions:
+  CollectorIsRemote: !Not [!Equals [!Ref CollectorAccountId, '']]
+
+Rules:
+  SameAccountOnly:
+    Assertions:
+      - Assert: !Or
+          - !Equals [!Ref CollectorAccountId, '']
+          - !Equals [!Ref CollectorAccountId, !Ref 'AWS::AccountId']
+        AssertDescription: >-
+          This template only covers the same-account case. A collector in
+          another account also needs a resource policy granting this account
+          continuum:GetCollectorDataAccessAuthorization, which this template
+          does not create.
+
+Resources:
+  CollectorDataAccessRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      cfn-lint:
+        config:
+          # W3037 flags 'continuum' as an unknown IAM service prefix. It is a real
+          # prefix -- AWS Continuum shipped in AWS CLI 2.38.5 -- that cfn-lint's
+          # bundled action list has not caught up with. Scoped to this resource
+          # only, so an actual typo anywhere else still fails.
+          ignore_checks:
+            - W3037
+      cfn_nag:
+        rules_to_suppress:
+          - id: W28
+            reason: One named role per environment; the collector authorization stores this role's ARN, and nothing in the role requires replacement.
+    Properties:
+      RoleName: !Sub 'ContinuumCollectorDataAccess-${EnvironmentId}'
+      Description: !Sub >-
+        Assumed by AWS Continuum to authorize environment ${EnvironmentId}
+        against collector ${CollectorId}.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowContinuumRuntime
+            Effect: Allow
+            Principal:
+              Service: continuum.amazonaws.com
+            Action: 'sts:AssumeRole'
+            Condition:
+              StringEquals:
+                'aws:SourceAccount': !Ref 'AWS::AccountId'
+              ArnLike:
+                'aws:SourceArn': !Sub 'arn:${AWS::Partition}:continuum:${AWS::Region}:${AWS::AccountId}:environments/${EnvironmentId}'
+      Policies:
+        - PolicyName: AuthorizeCollectorData
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: AuthorizeCollectorData
+                Effect: Allow
+                Action: 'continuum:GetCollectorDataAccessAuthorization'
+                Resource: !If
+                  - CollectorIsRemote
+                  - !Sub 'arn:${AWS::Partition}:continuum:${AWS::Region}:${CollectorAccountId}:collectors/${CollectorId}'
+                  - !Sub 'arn:${AWS::Partition}:continuum:${AWS::Region}:${AWS::AccountId}:collectors/${CollectorId}'
+      Tags:
+        - {Key: Project, Value: code-to-cloud-secure-modernization}
+        - {Key: Owner, Value: your-github-user}
+
+Outputs:
+  CollectorDataAccessRoleArn:
+    Description: >-
+      Pass this as collectorDataAccessRoleArn to AssociateCollector. The caller
+      also needs iam:PassRole on exactly this role.
+    Value: !GetAtt CollectorDataAccessRole.Arn
+
+  AssociateCommand:
+    Description: The call this role exists to enable.
+    Value: !Sub >-
+      AssociateCollector environmentId=${EnvironmentId}
+      collectorArn=arn:${AWS::Partition}:continuum:${AWS::Region}:${AWS::AccountId}:collectors/${CollectorId}
+      collectorDataAccessRoleArn=${CollectorDataAccessRole.Arn}

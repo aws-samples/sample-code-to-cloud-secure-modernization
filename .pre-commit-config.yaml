@@ -1,0 +1,59 @@
+# Invariant I4: no real account ID, ARN, token, hostname or customer name ever
+# reaches git history. This repository is bound for public release and history
+# is not retroactively fixable.
+#
+# Install once:  pipx install pre-commit==4.6.0 && pre-commit install
+repos:
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ['--baseline', '.secrets.baseline']
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: check-yaml
+        # CloudFormation intrinsics (!Ref, !Sub, !GetAtt) are custom YAML tags;
+        # without --unsafe the hook rejects every template in infra/.
+        args: ['--unsafe']
+      - id: end-of-file-fixer
+        # Patch files carry meaningful trailing whitespace in diff context lines
+        # and a significant final newline; normalising either corrupts them so
+        # they no longer apply. The SVG is generated output.
+        # Raw measurement output under evidence/ is published verbatim; a hook
+        # that normalises it would make it differ from what the tools printed.
+        exclude: '(\.(patch|svg)$|(^|/)evidence/)'
+      - id: trailing-whitespace
+        # Patch files carry meaningful trailing whitespace in diff context lines
+        # and a significant final newline; normalising either corrupts them so
+        # they no longer apply. The SVG is generated output.
+        # Raw measurement output under evidence/ is published verbatim; a hook
+        # that normalises it would make it differ from what the tools printed.
+        exclude: '(\.(patch|svg)$|(^|/)evidence/)'
+      - id: mixed-line-ending
+
+  - repo: https://github.com/koalaman/shellcheck-precommit
+    rev: v0.10.0
+    hooks:
+      - id: shellcheck
+
+  # Account IDs must always be the documentation placeholder 123456789012.
+  # A real one is a professionalism problem rather than an incident - AWS states
+  # account IDs are not secret - but it still must not ship.
+  - repo: local
+    hooks:
+      - id: no-real-account-ids
+        name: no real AWS account IDs
+        # The pipeline must END in the grep, so `if` tests the grep's exit
+        # status. An earlier version ended in `head -1`, which returns 0 even on
+        # empty input, so the hook failed on every commit.
+        entry: >-
+          bash -c 'hits=$(git diff --cached -U0 | grep -E "^\+" |
+          grep -owE "[0-9]{12}" | grep -vE "123456789012|111122223333" || true);
+          if [ -n "$hits" ]; then echo "Not a documentation placeholder: $hits";
+          echo "Use 123456789012."; exit 1; fi'
+        language: system
+        pass_filenames: false

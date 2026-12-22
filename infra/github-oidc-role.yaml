@@ -1,0 +1,207 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Role assumed by GitHub Actions via OIDC to run AWS Transform custom
+  transformations in CI. Grants three transform-custom actions and nothing
+  else. No long-lived credential is created or stored anywhere, which is what
+  invariant I3 requires.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Which repository may assume this role
+        Parameters:
+          - GitHubOwner
+          - GitHubRepo
+          - GitHubRef
+      - Label:
+          default: Account setup
+        Parameters:
+          - CreateOidcProvider
+          - TtlHours
+
+Parameters:
+  GitHubOwner:
+    Type: String
+    Description: GitHub account or organization that owns the repository.
+    AllowedPattern: '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$'
+    ConstraintDescription: A GitHub login, e.g. my-org.
+
+  GitHubRepo:
+    Type: String
+    Description: Repository name only, without the owner prefix.
+    AllowedPattern: '^[A-Za-z0-9._-]{1,100}$'
+    ConstraintDescription: A repository name, e.g. my-legacy-app.
+
+  GitHubRef:
+    Type: String
+    Default: refs/heads/main
+    Description: >-
+      The single git ref permitted to assume this role. Scoping the trust to
+      one ref is the point: a role trusted by refs/* can be assumed from any
+      branch in the repository, including one a contributor pushes.
+    AllowedPattern: '^refs/(heads|tags)/[A-Za-z0-9._/-]+$'
+    ConstraintDescription: A fully qualified ref, e.g. refs/heads/main.
+
+  GitHubOwnerId:
+    Type: String
+    Default: ''
+    Description: >-
+      Numeric GitHub account ID. Set this ONLY if the repository has immutable
+      OIDC subjects enabled, in which case it is mandatory and the trust policy
+      will not match without it.
+
+      GitHub added immutable subject claims so a subject survives a rename and
+      cannot be hijacked by re-registering a released name. When enabled, the
+      sub claim is
+      repo:<owner>@<ownerId>/<repo>@<repoId>:ref:<ref>
+      rather than the documented repo:<owner>/<repo>:ref:<ref>, so a trust
+      policy written from AWS's own examples fails with a generic
+      "Not authorized to perform sts:AssumeRoleWithWebIdentity" and nothing
+      that points at the cause. Check first:
+        gh api repos/<owner>/<repo>/actions/oidc/customization/sub
+      and read use_immutable_subject and sub_claim_prefix.
+    AllowedPattern: '^[0-9]*$'
+
+  GitHubRepoId:
+    Type: String
+    Default: ''
+    Description: >-
+      Numeric GitHub repository ID. Required if and only if GitHubOwnerId is
+      set. Both appear in the sub_claim_prefix returned by the API call above.
+    AllowedPattern: '^[0-9]*$'
+
+  CreateOidcProvider:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: >-
+      Create the GitHub OIDC provider. It is account-global and only one may
+      exist, so leave this false if any other stack or workload already
+      created it. Check with:
+      aws iam list-open-id-connect-providers
+
+  TtlHours:
+    Type: Number
+    Default: 72
+    MinValue: 1
+    MaxValue: 720
+    Description: >-
+      Recorded on the stack as a tag so infra/ttl-check.sh can report it as
+      overdue. Nothing deletes this stack automatically.
+
+Conditions:
+  NeedsOidcProvider: !Equals [!Ref CreateOidcProvider, 'true']
+  UsesImmutableSubject: !Not [!Equals [!Ref GitHubOwnerId, '']]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: NeedsOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      Tags:
+        - Key: Project
+          Value: code-to-cloud-secure-modernization
+
+  TransformCustomCiRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      cfn_nag:
+        rules_to_suppress:
+          - id: W11
+            reason: T-18. ConverseStream and ListTransformationPackageMetadata have no resource types, so they need '*'; ExecuteTransformation names the two packages.
+    Properties:
+      Description: !Sub >-
+        Assumed by GitHub Actions in ${GitHubOwner}/${GitHubRepo} on
+        ${GitHubRef} to run AWS Transform custom transformations.
+      # Seven hours, matching the workflow's own job timeout (420 minutes). The
+      # workflow allows two legs of up to 180 agent-minutes each; with a shorter
+      # session the credentials would expire part-way through the second leg.
+      MaxSessionDuration: 25200
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - NeedsOidcProvider
+                - !Ref GitHubOidcProvider
+                - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                # Without the aud check the token is replayable against any
+                # audience GitHub will mint one for.
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # One repository, one ref. Not a wildcard. The immutable form
+                # is not cosmetic -- a repository with immutable subjects
+                # enabled never emits the documented name-based subject, so
+                # the two are mutually exclusive rather than equivalent.
+                token.actions.githubusercontent.com:sub: !If
+                  - UsesImmutableSubject
+                  - !Sub 'repo:${GitHubOwner}@${GitHubOwnerId}/${GitHubRepo}@${GitHubRepoId}:ref:${GitHubRef}'
+                  - !Sub 'repo:${GitHubOwner}/${GitHubRepo}:ref:${GitHubRef}'
+      Policies:
+        - PolicyName: transform-custom-execute
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # What the atx CLI was observed to need, tested 2026-11-15 under
+              # session policies of exactly these grants: with CLI 3.23.0, a full
+              # `def exec -n AWS/java-aws-sdk-v1-to-v2` on a one-file repository
+              # completed, `AWS/spring-boot-version-upgrade` started, and
+              # `def list` returned the catalog, with no access-denied error.
+              # CLI 3.22.1 did not call ExecuteTransformation; 3.23.0 does, so
+              # re-test after a CLI upgrade.
+              #
+              # ConverseStream and ListTransformationPackageMetadata have no
+              # resource types in the Service Authorization Reference, so they
+              # need '*'. ExecuteTransformation takes a package ARN, so it is
+              # scoped to the two AWS-managed definitions the workflow runs.
+              # No create, publish, share or delete action is granted: the agent
+              # runs with every tool trusted (atx -t), and a prompt injection in
+              # the code it reads could use whatever is granted here.
+              - Sid: TransformCustomExecute
+                Effect: Allow
+                Action:
+                  - transform-custom:ConverseStream
+                  - transform-custom:ListTransformationPackageMetadata
+                Resource: '*'
+              - Sid: ExecuteTheTwoDefinitions
+                Effect: Allow
+                Action: transform-custom:ExecuteTransformation
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:transform-custom:${AWS::Region}:${AWS::AccountId}:package/AWS/java-aws-sdk-v1-to-v2'
+                  - !Sub 'arn:${AWS::Partition}:transform-custom:${AWS::Region}:${AWS::AccountId}:package/AWS/spring-boot-version-upgrade'
+              - Sid: AllowCreateServiceLinkedRole
+                Effect: Allow
+                Action: iam:CreateServiceLinkedRole
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/aws-service-role/transform-custom.amazonaws.com/AWSServiceRoleForAWSTransformCustom'
+                Condition:
+                  StringEquals:
+                    iam:AWSServiceName: transform-custom.amazonaws.com
+      Tags:
+        - Key: Project
+          Value: code-to-cloud-secure-modernization
+        - Key: TTLHours
+          Value: !Ref TtlHours
+
+Outputs:
+  RoleArn:
+    Description: >-
+      Set this as the repository variable AWS_ROLE_ARN. It is an ARN, not a
+      credential, and is safe to store as a plain variable rather than a secret.
+    Value: !GetAtt TransformCustomCiRole.Arn
+
+  TrustedSubject:
+    Description: The only OIDC subject permitted to assume the role.
+    Value: !Sub 'repo:${GitHubOwner}/${GitHubRepo}:ref:${GitHubRef}'
+
+  VerifyTrust:
+    Description: Read back the trust policy actually attached, rather than assuming it.
+    Value: !Sub >-
+      aws iam get-role --role-name ${TransformCustomCiRole}
+      --query 'Role.AssumeRolePolicyDocument'

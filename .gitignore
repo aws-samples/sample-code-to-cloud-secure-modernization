@@ -1,0 +1,44 @@
+# Never commit credentials or local AWS state
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials
+config
+.aws/
+*.tfvars
+!*.tfvars.example
+terraform.tfstate
+terraform.tfstate.*
+.terraform/
+cdk.out/
+cdk.context.json
+
+# Findings exports must be redacted by hand before committing
+findings/raw/
+findings/*-unredacted.*
+
+# The application under test is REFERENCED, never vendored. legacy-app/fetch.sh
+# clones it here at a pinned commit. Committing this tree would defeat
+# docs/findings-baseline.md section 5 and reintroduce threat T-13: the outdated
+# dependency manifest would land in this repository and generate a standing
+# Dependabot alert queue for dependencies pinned at old versions on purpose.
+legacy-app/upstream/
+
+# Build and dependency output
+node_modules/
+vendor/
+target/
+build/
+dist/
+__pycache__/
+*.pyc
+.venv/
+
+# Local tooling
+.DS_Store
+.idea/
+.vscode/
+*.log

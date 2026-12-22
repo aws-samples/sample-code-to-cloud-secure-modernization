@@ -1,0 +1,2863 @@
+{
+ "derivedFrom": "grype -o json, run 2026-11-11 on GitHub Actions; full file not committed (1.8 MB). Fields kept per match: advisory id, severity, package name/version/type, aliased CVE ids. Regenerate with the same grype version and the database identified below.",
+ "descriptor": {
+  "name": "grype",
+  "version": "0.121.0",
+  "db": {
+   "schemaVersion": "v6.1.10",
+   "from": "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.10_2026-11-10T00:20:15Z_1794291680.tar.zst?checksum=sha256%3Af536af5882d8e03ad3e3ea5b32b3fc1965d55321ddab67ad7a5d7aeec3725190",
+   "built": "2026-11-10T06:21:20Z",
+   "path": "/home/runner/.cache/grype/db/6/vulnerability.db",
+   "valid": true
+  },
+  "timestamp": "2026-11-11T05:12:13.776748001Z"
+ },
+ "matches": [
+  {
+   "id": "GHSA-c28r-hw5m-5gv3",
+   "severity": "High",
+   "package": "aws-java-sdk-s3",
+   "version": "1.11.567",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-31159"
+   ]
+  },
+  {
+   "id": "GHSA-c28r-hw5m-5gv3",
+   "severity": "High",
+   "package": "aws-java-sdk-s3",
+   "version": "1.11.567",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-31159"
+   ]
+  },
+  {
+   "id": "GHSA-4cx2-fc23-5wg6",
+   "severity": "Medium",
+   "package": "bcpkix-jdk15on",
+   "version": "1.60",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-8916"
+   ]
+  },
+  {
+   "id": "GHSA-wg6q-6289-32hp",
+   "severity": "Medium",
+   "package": "bcpkix-jdk15on",
+   "version": "1.60",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-5588"
+   ]
+  },
+  {
+   "id": "GHSA-6xx3-rg99-gc3p",
+   "severity": "Medium",
+   "package": "bcprov-jdk15on",
+   "version": "1.60",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-15522"
+   ]
+  },
+  {
+   "id": "GHSA-72m5-fvvv-55m6",
+   "severity": "Medium",
+   "package": "bcprov-jdk15on",
+   "version": "1.60",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-26939"
+   ]
+  },
+  {
+   "id": "GHSA-8xfc-gm6g-vgpv",
+   "severity": "Medium",
+   "package": "bcprov-jdk15on",
+   "version": "1.60",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-29857"
+   ]
+  },
+  {
+   "id": "GHSA-hr8g-6v94-x4m9",
+   "severity": "Medium",
+   "package": "bcprov-jdk15on",
+   "version": "1.60",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-33201"
+   ]
+  },
+  {
+   "id": "GHSA-v435-xc8x-wvr9",
+   "severity": "Medium",
+   "package": "bcprov-jdk15on",
+   "version": "1.60",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-30171"
+   ]
+  },
+  {
+   "id": "GHSA-wjxj-5m7g-mg7q",
+   "severity": "Medium",
+   "package": "bcprov-jdk15on",
+   "version": "1.60",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-33202"
+   ]
+  },
+  {
+   "id": "GHSA-7v6m-28jr-rg84",
+   "severity": "Medium",
+   "package": "hibernate-validator",
+   "version": "6.0.17.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-35036"
+   ]
+  },
+  {
+   "id": "GHSA-m8p2-495h-ccmh",
+   "severity": "Medium",
+   "package": "hibernate-validator",
+   "version": "6.0.17.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-10219"
+   ]
+  },
+  {
+   "id": "GHSA-rmrm-75hp-phr2",
+   "severity": "Medium",
+   "package": "hibernate-validator",
+   "version": "6.0.17.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-10693"
+   ]
+  },
+  {
+   "id": "GHSA-x83m-pf6f-pf9g",
+   "severity": "Medium",
+   "package": "hibernate-validator",
+   "version": "6.0.17.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-1932"
+   ]
+  },
+  {
+   "id": "GHSA-7r82-7xv7-xcpj",
+   "severity": "Medium",
+   "package": "httpclient",
+   "version": "4.5.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-13956"
+   ]
+  },
+  {
+   "id": "GHSA-264p-99wq-f4j6",
+   "severity": "High",
+   "package": "ion-java",
+   "version": "1.0.2",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-21634"
+   ]
+  },
+  {
+   "id": "GHSA-7hhh-6rmp-j9qf",
+   "severity": "High",
+   "package": "jackson-core",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-89425"
+   ]
+  },
+  {
+   "id": "GHSA-h46c-h94j-95f3",
+   "severity": "High",
+   "package": "jackson-core",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-52999"
+   ]
+  },
+  {
+   "id": "GHSA-r7wm-3cxj-wff9",
+   "severity": "High",
+   "package": "jackson-core",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-68494"
+   ]
+  },
+  {
+   "id": "GHSA-wf8f-6423-gfxg",
+   "severity": "Medium",
+   "package": "jackson-core",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-49128"
+   ]
+  },
+  {
+   "id": "GHSA-27xj-rqx5-2255",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-11619"
+   ]
+  },
+  {
+   "id": "GHSA-288c-cq4h-88gq",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-25649"
+   ]
+  },
+  {
+   "id": "GHSA-4w82-r329-3q67",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-8840"
+   ]
+  },
+  {
+   "id": "GHSA-57j2-w4cx-62h2",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36518"
+   ]
+  },
+  {
+   "id": "GHSA-58pp-9c76-5625",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-11112"
+   ]
+  },
+  {
+   "id": "GHSA-5949-rw7g-wx7w",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2021-20190"
+   ]
+  },
+  {
+   "id": "GHSA-5gvw-p9qm-jgwh",
+   "severity": "Medium",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-59889"
+   ]
+  },
+  {
+   "id": "GHSA-5jmj-h7xm-6q6v",
+   "severity": "Medium",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-54515"
+   ]
+  },
+  {
+   "id": "GHSA-5p34-5m6p-p58g",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-9546"
+   ]
+  },
+  {
+   "id": "GHSA-5r5r-6hpj-8gg9",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-35728"
+   ]
+  },
+  {
+   "id": "GHSA-6fpp-rgj9-8rwc",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-14379"
+   ]
+  },
+  {
+   "id": "GHSA-758m-v56v-grj4",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-10969"
+   ]
+  },
+  {
+   "id": "GHSA-85cw-hj65-qqv9",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-16335"
+   ]
+  },
+  {
+   "id": "GHSA-89qr-369f-5m5x",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36182"
+   ]
+  },
+  {
+   "id": "GHSA-8c4j-34r4-xr8g",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36180"
+   ]
+  },
+  {
+   "id": "GHSA-8w26-6f25-cm9x",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36185"
+   ]
+  },
+  {
+   "id": "GHSA-95cm-88f5-f2c7",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-10672"
+   ]
+  },
+  {
+   "id": "GHSA-9gph-22xh-8x98",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36179"
+   ]
+  },
+  {
+   "id": "GHSA-9m6f-7xcq-8vf8",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36183"
+   ]
+  },
+  {
+   "id": "GHSA-9vvp-fxw6-jcxr",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-11113"
+   ]
+  },
+  {
+   "id": "GHSA-c265-37vj-cwcc",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-14062"
+   ]
+  },
+  {
+   "id": "GHSA-c2q3-4qrh-fm48",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-14061"
+   ]
+  },
+  {
+   "id": "GHSA-cf6r-3wgc-h863",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-14892"
+   ]
+  },
+  {
+   "id": "GHSA-cmfg-87vq-g5g4",
+   "severity": "Medium",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-12814"
+   ]
+  },
+  {
+   "id": "GHSA-cvm9-fjm9-3572",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36181"
+   ]
+  },
+  {
+   "id": "GHSA-cxp5-3px4-pw24",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-91777"
+   ]
+  },
+  {
+   "id": "GHSA-f3j5-rmmp-3fc5",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-17267"
+   ]
+  },
+  {
+   "id": "GHSA-f9xh-2qgp-cq57",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36188"
+   ]
+  },
+  {
+   "id": "GHSA-fmmc-742q-jg75",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-16943"
+   ]
+  },
+  {
+   "id": "GHSA-fqwf-pjwf-7vqv",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-10673"
+   ]
+  },
+  {
+   "id": "GHSA-gjmw-vf9h-g25v",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-17531"
+   ]
+  },
+  {
+   "id": "GHSA-gwp4-hfv6-p7hw",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-14439"
+   ]
+  },
+  {
+   "id": "GHSA-gww7-p5w4-wrfv",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-20330"
+   ]
+  },
+  {
+   "id": "GHSA-h3cw-g4mq-c5x2",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-24616"
+   ]
+  },
+  {
+   "id": "GHSA-h4rc-386g-6m85",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-11620"
+   ]
+  },
+  {
+   "id": "GHSA-h822-r4r5-v8jg",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-14540"
+   ]
+  },
+  {
+   "id": "GHSA-hgj6-7826-r7m5",
+   "severity": "Medium",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-54514"
+   ]
+  },
+  {
+   "id": "GHSA-j823-4qch-3rgm",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-14060"
+   ]
+  },
+  {
+   "id": "GHSA-jjjh-jjxp-wpff",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-42003"
+   ]
+  },
+  {
+   "id": "GHSA-m6x4-97wx-4q27",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36184"
+   ]
+  },
+  {
+   "id": "GHSA-mc6h-4qgp-37qh",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-14195"
+   ]
+  },
+  {
+   "id": "GHSA-mph4-vhrx-mv67",
+   "severity": "Medium",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-12384"
+   ]
+  },
+  {
+   "id": "GHSA-mx7p-6679-8g3q",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-16942"
+   ]
+  },
+  {
+   "id": "GHSA-p43x-xfjf-5jhr",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-9548"
+   ]
+  },
+  {
+   "id": "GHSA-q93h-jc49-78gg",
+   "severity": "Critical",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-9547"
+   ]
+  },
+  {
+   "id": "GHSA-qjw2-hr98-qgfh",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-24750"
+   ]
+  },
+  {
+   "id": "GHSA-qmqc-x3r4-6v39",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-14893"
+   ]
+  },
+  {
+   "id": "GHSA-r3gr-cxrf-hg25",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-35491"
+   ]
+  },
+  {
+   "id": "GHSA-r695-7vr9-jgc2",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36187"
+   ]
+  },
+  {
+   "id": "GHSA-rf6r-2c4q-2vwg",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-10968"
+   ]
+  },
+  {
+   "id": "GHSA-rgv9-q543-rqg4",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-42004"
+   ]
+  },
+  {
+   "id": "GHSA-rpr3-cw39-3pxh",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-10650"
+   ]
+  },
+  {
+   "id": "GHSA-v3xw-c963-f5hc",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-11111"
+   ]
+  },
+  {
+   "id": "GHSA-v585-23hc-c647",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36186"
+   ]
+  },
+  {
+   "id": "GHSA-vfqx-33qm-g869",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-36189"
+   ]
+  },
+  {
+   "id": "GHSA-vvgp-rfg2-7rr6",
+   "severity": "Medium",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-77310"
+   ]
+  },
+  {
+   "id": "GHSA-wh8g-3j2c-rqj5",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-35490"
+   ]
+  },
+  {
+   "id": "GHSA-wjgm-6hv5-3cvf",
+   "severity": "Medium",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-19032"
+   ]
+  },
+  {
+   "id": "GHSA-wv8q-qhhj-9h54",
+   "severity": "High",
+   "package": "jackson-databind",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-91776"
+   ]
+  },
+  {
+   "id": "GHSA-xmc8-26q4-qjhx",
+   "severity": "High",
+   "package": "jackson-dataformat-cbor",
+   "version": "2.9.9",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-28491"
+   ]
+  },
+  {
+   "id": "GHSA-c27h-mcmw-48hv",
+   "severity": "Critical",
+   "package": "jackson-mapper-asl",
+   "version": "1.9.13",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-10202"
+   ]
+  },
+  {
+   "id": "GHSA-r6j9-8759-g62w",
+   "severity": "High",
+   "package": "jackson-mapper-asl",
+   "version": "1.9.13",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-10172"
+   ]
+  },
+  {
+   "id": "GHSA-vmq6-5m68-f53m",
+   "severity": "High",
+   "package": "logback-classic",
+   "version": "1.2.3",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-6378"
+   ]
+  },
+  {
+   "id": "GHSA-25qh-j22f-pwp8",
+   "severity": "Medium",
+   "package": "logback-core",
+   "version": "1.2.3",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-11226"
+   ]
+  },
+  {
+   "id": "GHSA-668q-qrv7-99fm",
+   "severity": "Medium",
+   "package": "logback-core",
+   "version": "1.2.3",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2021-42550"
+   ]
+  },
+  {
+   "id": "GHSA-6v67-2wr5-gvf4",
+   "severity": "Low",
+   "package": "logback-core",
+   "version": "1.2.3",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-12801"
+   ]
+  },
+  {
+   "id": "GHSA-jhq6-gfmj-v8fx",
+   "severity": "Low",
+   "package": "logback-core",
+   "version": "1.2.3",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-10532"
+   ]
+  },
+  {
+   "id": "GHSA-p47f-322f-whfh",
+   "severity": "Low",
+   "package": "logback-core",
+   "version": "1.2.3",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-9828"
+   ]
+  },
+  {
+   "id": "GHSA-pr98-23f8-jwxv",
+   "severity": "Medium",
+   "package": "logback-core",
+   "version": "1.2.3",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-12798"
+   ]
+  },
+  {
+   "id": "GHSA-qqpg-mvqg-649v",
+   "severity": "Low",
+   "package": "logback-core",
+   "version": "1.2.3",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-1225"
+   ]
+  },
+  {
+   "id": "GHSA-vmq6-5m68-f53m",
+   "severity": "High",
+   "package": "logback-core",
+   "version": "1.2.3",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-6378"
+   ]
+  },
+  {
+   "id": "GHSA-g3pr-3p32-fp23",
+   "severity": "High",
+   "package": "micrometer-core",
+   "version": "1.1.5",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-40984"
+   ]
+  },
+  {
+   "id": "GHSA-qq48-m4jx-xqh8",
+   "severity": "High",
+   "package": "mybatis",
+   "version": "3.2.2",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-26945"
+   ]
+  },
+  {
+   "id": "GHSA-3p8m-j85q-pgmj",
+   "severity": "Medium",
+   "package": "netty-codec",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-58057"
+   ]
+  },
+  {
+   "id": "GHSA-558v-64gr-wgg4",
+   "severity": "High",
+   "package": "netty-codec",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-59901"
+   ]
+  },
+  {
+   "id": "GHSA-9vjp-v76f-g363",
+   "severity": "High",
+   "package": "netty-codec",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2021-37137"
+   ]
+  },
+  {
+   "id": "GHSA-grg4-wf29-r9vv",
+   "severity": "High",
+   "package": "netty-codec",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2021-37136"
+   ]
+  },
+  {
+   "id": "GHSA-mj4r-2hfc-f8p6",
+   "severity": "High",
+   "package": "netty-codec",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-42583"
+   ]
+  },
+  {
+   "id": "GHSA-269q-hmxg-m83q",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-24823"
+   ]
+  },
+  {
+   "id": "GHSA-38f8-5428-x5cv",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-42585"
+   ]
+  },
+  {
+   "id": "GHSA-4mp9-239f-g9hg",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-59898"
+   ]
+  },
+  {
+   "id": "GHSA-57rv-r2g8-2cj3",
+   "severity": "High",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-42584"
+   ]
+  },
+  {
+   "id": "GHSA-5jpm-x58v-624v",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-29025"
+   ]
+  },
+  {
+   "id": "GHSA-5mcr-gq6c-3hq2",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2021-21290"
+   ]
+  },
+  {
+   "id": "GHSA-6cqp-g7gg-8hr5",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-56746"
+   ]
+  },
+  {
+   "id": "GHSA-6jqx-86gh-f27w",
+   "severity": "High",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-55831"
+   ]
+  },
+  {
+   "id": "GHSA-84h7-rjj3-6jx4",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-67735"
+   ]
+  },
+  {
+   "id": "GHSA-8c42-7qj2-3j46",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-59903"
+   ]
+  },
+  {
+   "id": "GHSA-cqqj-4p63-rrmm",
+   "severity": "Critical",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-20444"
+   ]
+  },
+  {
+   "id": "GHSA-f6hv-jmp6-3vwv",
+   "severity": "High",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-42587"
+   ]
+  },
+  {
+   "id": "GHSA-fghv-69vj-qj49",
+   "severity": "Low",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-58056"
+   ]
+  },
+  {
+   "id": "GHSA-gcjf-9mgh-3p7g",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-59921"
+   ]
+  },
+  {
+   "id": "GHSA-hvcg-qmg6-jm4c",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-50020"
+   ]
+  },
+  {
+   "id": "GHSA-jppx-w49h-x2qq",
+   "severity": "High",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-56745"
+   ]
+  },
+  {
+   "id": "GHSA-m4cv-j2px-7723",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-42580"
+   ]
+  },
+  {
+   "id": "GHSA-mvh2-crg5-v77c",
+   "severity": "High",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-55833"
+   ]
+  },
+  {
+   "id": "GHSA-pwqr-wmgm-9rr8",
+   "severity": "High",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-33870"
+   ]
+  },
+  {
+   "id": "GHSA-q4f6-jm68-57ww",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-59899"
+   ]
+  },
+  {
+   "id": "GHSA-v8h7-rr48-vmmv",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41417"
+   ]
+  },
+  {
+   "id": "GHSA-wx5j-54mm-rqqq",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2021-43797"
+   ]
+  },
+  {
+   "id": "GHSA-xxqh-mfjm-7mv9",
+   "severity": "Medium",
+   "package": "netty-codec-http",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-42581"
+   ]
+  },
+  {
+   "id": "GHSA-389x-839f-4rhx",
+   "severity": "Medium",
+   "package": "netty-common",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-25193"
+   ]
+  },
+  {
+   "id": "GHSA-xq3w-v528-46rv",
+   "severity": "Medium",
+   "package": "netty-common",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-47535"
+   ]
+  },
+  {
+   "id": "GHSA-3qp7-7mw8-wx86",
+   "severity": "High",
+   "package": "netty-handler",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-44249"
+   ]
+  },
+  {
+   "id": "GHSA-6mjq-h674-j845",
+   "severity": "Medium",
+   "package": "netty-handler",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-34462"
+   ]
+  },
+  {
+   "id": "GHSA-c4c3-7fpv-j4q5",
+   "severity": "Critical",
+   "package": "netty-handler",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-75595"
+   ]
+  },
+  {
+   "id": "GHSA-c653-97m9-rcg9",
+   "severity": "High",
+   "package": "netty-handler",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-50010"
+   ]
+  },
+  {
+   "id": "GHSA-fccg-mwvh-qqg4",
+   "severity": "Medium",
+   "package": "netty-handler",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-75596"
+   ]
+  },
+  {
+   "id": "GHSA-mm9x-g8pc-w292",
+   "severity": "High",
+   "package": "netty-handler",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-11612"
+   ]
+  },
+  {
+   "id": "GHSA-p2v9-g2qv-p635",
+   "severity": "Medium",
+   "package": "netty-handler",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-20445"
+   ]
+  },
+  {
+   "id": "GHSA-x4gw-5cx5-pgmh",
+   "severity": "High",
+   "package": "netty-handler",
+   "version": "4.1.36.Final",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-45416"
+   ]
+  },
+  {
+   "id": "GHSA-3mc7-4q67-w48m",
+   "severity": "High",
+   "package": "snakeyaml",
+   "version": "1.23",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-25857"
+   ]
+  },
+  {
+   "id": "GHSA-98wm-3w3q-mw94",
+   "severity": "Medium",
+   "package": "snakeyaml",
+   "version": "1.23",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-38751"
+   ]
+  },
+  {
+   "id": "GHSA-9w3m-gqgf-c4p9",
+   "severity": "Medium",
+   "package": "snakeyaml",
+   "version": "1.23",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-38752"
+   ]
+  },
+  {
+   "id": "GHSA-c4r9-r8fh-9vj2",
+   "severity": "Medium",
+   "package": "snakeyaml",
+   "version": "1.23",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-38749"
+   ]
+  },
+  {
+   "id": "GHSA-hhhw-99gj-p3c3",
+   "severity": "Medium",
+   "package": "snakeyaml",
+   "version": "1.23",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-38750"
+   ]
+  },
+  {
+   "id": "GHSA-mjmj-j48q-9wg2",
+   "severity": "High",
+   "package": "snakeyaml",
+   "version": "1.23",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-1471"
+   ]
+  },
+  {
+   "id": "GHSA-rvwf-54qp-4r6v",
+   "severity": "High",
+   "package": "snakeyaml",
+   "version": "1.23",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2017-18640"
+   ]
+  },
+  {
+   "id": "GHSA-w37g-rhq8-7m4j",
+   "severity": "Medium",
+   "package": "snakeyaml",
+   "version": "1.23",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-41854"
+   ]
+  },
+  {
+   "id": "GHSA-36p3-wjmg-h94x",
+   "severity": "Critical",
+   "package": "spring-beans",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-22965"
+   ]
+  },
+  {
+   "id": "GHSA-hh26-6xwr-ggv7",
+   "severity": "High",
+   "package": "spring-beans",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-22970"
+   ]
+  },
+  {
+   "id": "GHSA-cm59-pr5q-cw85",
+   "severity": "High",
+   "package": "spring-boot",
+   "version": "2.1.6.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-27772"
+   ]
+  },
+  {
+   "id": "GHSA-rc42-6c7j-7h5r",
+   "severity": "High",
+   "package": "spring-boot",
+   "version": "2.1.6.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-22235"
+   ]
+  },
+  {
+   "id": "GHSA-wwpq-f5c3-7hvx",
+   "severity": "High",
+   "package": "spring-boot",
+   "version": "2.1.6.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-40973"
+   ]
+  },
+  {
+   "id": "GHSA-jjfh-589g-3hjx",
+   "severity": "Medium",
+   "package": "spring-boot-actuator",
+   "version": "2.1.6.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-34055"
+   ]
+  },
+  {
+   "id": "GHSA-g5h3-w546-pj7f",
+   "severity": "Critical",
+   "package": "spring-boot-actuator-autoconfigure",
+   "version": "2.1.6.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-20873"
+   ]
+  },
+  {
+   "id": "GHSA-xf96-w227-r7c4",
+   "severity": "High",
+   "package": "spring-boot-autoconfigure",
+   "version": "2.1.6.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-20883"
+   ]
+  },
+  {
+   "id": "GHSA-mgvc-8q2h-5pgc",
+   "severity": "High",
+   "package": "spring-boot-starter-actuator",
+   "version": "2.1.6.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-22733"
+   ]
+  },
+  {
+   "id": "GHSA-36p3-wjmg-h94x",
+   "severity": "Critical",
+   "package": "spring-boot-starter-web",
+   "version": "2.1.6.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-22965"
+   ]
+  },
+  {
+   "id": "GHSA-4gc7-5j7h-4qph",
+   "severity": "Medium",
+   "package": "spring-context",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-38820"
+   ]
+  },
+  {
+   "id": "GHSA-4wp7-92pw-q264",
+   "severity": "Low",
+   "package": "spring-context",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-22233"
+   ]
+  },
+  {
+   "id": "GHSA-g5mm-vmx4-3rg7",
+   "severity": "High",
+   "package": "spring-context",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-22968"
+   ]
+  },
+  {
+   "id": "GHSA-659m-px2c-25wj",
+   "severity": "Low",
+   "package": "spring-core",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41848"
+   ]
+  },
+  {
+   "id": "GHSA-558x-2xjg-6232",
+   "severity": "Medium",
+   "package": "spring-expression",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-22950"
+   ]
+  },
+  {
+   "id": "GHSA-564r-hj7v-mcr5",
+   "severity": "Medium",
+   "package": "spring-expression",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-20861"
+   ]
+  },
+  {
+   "id": "GHSA-775g-4xr8-78h8",
+   "severity": "High",
+   "package": "spring-expression",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41849"
+   ]
+  },
+  {
+   "id": "GHSA-9cmq-m9j5-mvww",
+   "severity": "Medium",
+   "package": "spring-expression",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-38808"
+   ]
+  },
+  {
+   "id": "GHSA-9f52-rjqv-25qv",
+   "severity": "Low",
+   "package": "spring-expression",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41852"
+   ]
+  },
+  {
+   "id": "GHSA-r5w3-xv2f-j59q",
+   "severity": "High",
+   "package": "spring-expression",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41850"
+   ]
+  },
+  {
+   "id": "GHSA-wxpp-56q6-5pcg",
+   "severity": "Medium",
+   "package": "spring-expression",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41851"
+   ]
+  },
+  {
+   "id": "GHSA-wxqc-pxw9-g2p8",
+   "severity": "High",
+   "package": "spring-expression",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-20863"
+   ]
+  },
+  {
+   "id": "GHSA-2ppp-9496-p23q",
+   "severity": "Medium",
+   "package": "spring-security-core",
+   "version": "5.1.5.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-5408"
+   ]
+  },
+  {
+   "id": "GHSA-f3jh-qvm4-mg39",
+   "severity": "High",
+   "package": "spring-security-core",
+   "version": "5.1.5.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-22257"
+   ]
+  },
+  {
+   "id": "GHSA-hh32-7344-cg2f",
+   "severity": "Critical",
+   "package": "spring-security-core",
+   "version": "5.1.5.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-22978"
+   ]
+  },
+  {
+   "id": "GHSA-q3v6-hm2v-pw99",
+   "severity": "Medium",
+   "package": "spring-security-core",
+   "version": "5.1.5.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-38827"
+   ]
+  },
+  {
+   "id": "GHSA-mg83-c7gq-rv5c",
+   "severity": "High",
+   "package": "spring-security-crypto",
+   "version": "5.1.2.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-22228"
+   ]
+  },
+  {
+   "id": "GHSA-77rv-6vfw-x4gc",
+   "severity": "Medium",
+   "package": "spring-security-oauth2",
+   "version": "2.2.1.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-3778"
+   ]
+  },
+  {
+   "id": "GHSA-h8w4-qv99-f7vj",
+   "severity": "High",
+   "package": "spring-security-oauth2",
+   "version": "2.2.1.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2018-15758"
+   ]
+  },
+  {
+   "id": "GHSA-rrpm-pj7p-7j9q",
+   "severity": "Critical",
+   "package": "spring-security-oauth2",
+   "version": "2.2.1.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2018-1260"
+   ]
+  },
+  {
+   "id": "GHSA-293q-567p-wmwq",
+   "severity": "Medium",
+   "package": "spring-security-web",
+   "version": "5.1.5.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-47838"
+   ]
+  },
+  {
+   "id": "GHSA-c4q5-6c82-3qpw",
+   "severity": "Critical",
+   "package": "spring-security-web",
+   "version": "5.1.5.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-38821"
+   ]
+  },
+  {
+   "id": "GHSA-gq28-h5vg-8prx",
+   "severity": "High",
+   "package": "spring-security-web",
+   "version": "5.1.5.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2021-22112"
+   ]
+  },
+  {
+   "id": "GHSA-hh32-7344-cg2f",
+   "severity": "Critical",
+   "package": "spring-security-web",
+   "version": "5.1.5.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-22978"
+   ]
+  },
+  {
+   "id": "GHSA-mf92-479x-3373",
+   "severity": "Critical",
+   "package": "spring-security-web",
+   "version": "5.1.5.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-22732"
+   ]
+  },
+  {
+   "id": "GHSA-x2r2-rvhq-2mqv",
+   "severity": "Medium",
+   "package": "spring-security-web",
+   "version": "5.1.5.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41706"
+   ]
+  },
+  {
+   "id": "GHSA-2rmj-mq67-h97g",
+   "severity": "Medium",
+   "package": "spring-web",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-38809"
+   ]
+  },
+  {
+   "id": "GHSA-2wrp-6fg6-hmc5",
+   "severity": "High",
+   "package": "spring-web",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-22262"
+   ]
+  },
+  {
+   "id": "GHSA-4gc7-5j7h-4qph",
+   "severity": "Medium",
+   "package": "spring-web",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-38820"
+   ]
+  },
+  {
+   "id": "GHSA-4wrc-f8pq-fpqp",
+   "severity": "Critical",
+   "package": "spring-web",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2016-1000027"
+   ]
+  },
+  {
+   "id": "GHSA-ccgv-vj62-xf9h",
+   "severity": "High",
+   "package": "spring-web",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-22243"
+   ]
+  },
+  {
+   "id": "GHSA-hgjh-9rj2-g67j",
+   "severity": "High",
+   "package": "spring-web",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-22259"
+   ]
+  },
+  {
+   "id": "GHSA-36p3-wjmg-h94x",
+   "severity": "Critical",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-22965"
+   ]
+  },
+  {
+   "id": "GHSA-3chg-m5w7-qfv5",
+   "severity": "High",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41845"
+   ]
+  },
+  {
+   "id": "GHSA-6p4f-wcwh-5vvm",
+   "severity": "Medium",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-22745"
+   ]
+  },
+  {
+   "id": "GHSA-72pg-x5f8-j25j",
+   "severity": "Medium",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41843"
+   ]
+  },
+  {
+   "id": "GHSA-8wx2-9q48-vm9r",
+   "severity": "High",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-5398"
+   ]
+  },
+  {
+   "id": "GHSA-957g-f97v-vppc",
+   "severity": "Medium",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41846"
+   ]
+  },
+  {
+   "id": "GHSA-cjpg-rgq5-fr37",
+   "severity": "Medium",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41853"
+   ]
+  },
+  {
+   "id": "GHSA-g5vr-rgqm-vf78",
+   "severity": "High",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-38819"
+   ]
+  },
+  {
+   "id": "GHSA-h3qp-gqrc-q736",
+   "severity": "Medium",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41844"
+   ]
+  },
+  {
+   "id": "GHSA-mq64-j8f9-9gcj",
+   "severity": "Medium",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41841"
+   ]
+  },
+  {
+   "id": "GHSA-pc63-qcmh-9cmg",
+   "severity": "Critical",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-47884"
+   ]
+  },
+  {
+   "id": "GHSA-wg35-8jpf-2xv3",
+   "severity": "Low",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-22741"
+   ]
+  },
+  {
+   "id": "GHSA-x23c-287f-qqv5",
+   "severity": "High",
+   "package": "spring-webmvc",
+   "version": "5.1.8.RELEASE",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41842"
+   ]
+  },
+  {
+   "id": "CVE-2023-44487",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2024-24549",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2024-34750",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2024-50379",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2024-52316",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2024-54677",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2024-56337",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-24813",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-31651",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-46701",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-48988",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-48989",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-49125",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-52520",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-53506",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-55668",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-55752",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-61795",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2025-66614",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-24733",
+   "severity": "Low",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-24880",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-25854",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-29146",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-32990",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-34487",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-41284",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-41293",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-43512",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-43513",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-43514",
+   "severity": "Low",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-43515",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-50229",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-53404",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-53434",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-55276",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-55955",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-55956",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-55957",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-65182",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-65905",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-65927",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-68525",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-68569",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-73180",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-73581",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "GHSA-23hv-mwm6-g8jf",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-55668"
+   ]
+  },
+  {
+   "id": "GHSA-25xr-qj8w-c4vf",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-53506"
+   ]
+  },
+  {
+   "id": "GHSA-27hp-xhwr-wr2m",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-56337"
+   ]
+  },
+  {
+   "id": "GHSA-2rvv-w9r2-rg7m",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2021-24122"
+   ]
+  },
+  {
+   "id": "GHSA-344f-f5vg-2jfj",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-9484"
+   ]
+  },
+  {
+   "id": "GHSA-4j3c-42xv-3f84",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-52434"
+   ]
+  },
+  {
+   "id": "GHSA-53hp-jpwq-2jgq",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-11996"
+   ]
+  },
+  {
+   "id": "GHSA-563x-q5rq-57qp",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-24880"
+   ]
+  },
+  {
+   "id": "GHSA-5j33-cvvr-w245",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-50379"
+   ]
+  },
+  {
+   "id": "GHSA-5m62-pw8w-7w9f",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-43515"
+   ]
+  },
+  {
+   "id": "GHSA-5mp6-jrq3-r938",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-43513"
+   ]
+  },
+  {
+   "id": "GHSA-5v3h-fjv2-54fg",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-55956"
+   ]
+  },
+  {
+   "id": "GHSA-7895-gffq-w6jq",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-55957"
+   ]
+  },
+  {
+   "id": "GHSA-7jqf-v358-p8g7",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-38286"
+   ]
+  },
+  {
+   "id": "GHSA-7w75-32cg-r6g2",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-24549"
+   ]
+  },
+  {
+   "id": "GHSA-83qj-6fr2-vhqg",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-24813"
+   ]
+  },
+  {
+   "id": "GHSA-9m3c-qcxr-9x87",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-25854"
+   ]
+  },
+  {
+   "id": "GHSA-9m89-8frq-c98c",
+   "severity": "Low",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-43514"
+   ]
+  },
+  {
+   "id": "GHSA-9xcj-c8cr-8c3c",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-17563"
+   ]
+  },
+  {
+   "id": "GHSA-9xv2-5v5q-p794",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-65905"
+   ]
+  },
+  {
+   "id": "GHSA-c9hw-wf7x-jp9j",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-1938"
+   ]
+  },
+  {
+   "id": "GHSA-f4qf-m5gf-8jm8",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-21733"
+   ]
+  },
+  {
+   "id": "GHSA-fccv-jmmp-qg76",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-46589"
+   ]
+  },
+  {
+   "id": "GHSA-fpj8-gq4v-p354",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-66614"
+   ]
+  },
+  {
+   "id": "GHSA-fv25-8xcx-gqjc",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-42498"
+   ]
+  },
+  {
+   "id": "GHSA-g8pj-r55q-5c2v",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-42795"
+   ]
+  },
+  {
+   "id": "GHSA-gcx9-497g-6cp6",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-65182"
+   ]
+  },
+  {
+   "id": "GHSA-gqp3-2cvr-x8m3",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-48989"
+   ]
+  },
+  {
+   "id": "GHSA-gx5v-xp9w-j4cg",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41284"
+   ]
+  },
+  {
+   "id": "GHSA-h2fw-rfh5-95r3",
+   "severity": "Low",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-46701"
+   ]
+  },
+  {
+   "id": "GHSA-h3gc-qfqq-6h8f",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-48988"
+   ]
+  },
+  {
+   "id": "GHSA-h3x4-894j-xpx5",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-68525"
+   ]
+  },
+  {
+   "id": "GHSA-h6fc-48rj-7qqh",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-43512"
+   ]
+  },
+  {
+   "id": "GHSA-h792-v28v-ppgr",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-53404"
+   ]
+  },
+  {
+   "id": "GHSA-hfrx-6qgj-fp6c",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-24998"
+   ]
+  },
+  {
+   "id": "GHSA-hgrr-935x-pq79",
+   "severity": "Low",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-61795"
+   ]
+  },
+  {
+   "id": "GHSA-hh3j-x4mc-g48r",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2019-12418"
+   ]
+  },
+  {
+   "id": "GHSA-j39c-c8hj-x4j3",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2021-25122"
+   ]
+  },
+  {
+   "id": "GHSA-jgwr-3qm3-26f3",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2021-25329"
+   ]
+  },
+  {
+   "id": "GHSA-mqg3-r7h5-24x4",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-55276"
+   ]
+  },
+  {
+   "id": "GHSA-p22x-g9px-3945",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2022-42252"
+   ]
+  },
+  {
+   "id": "GHSA-q3mw-pvr8-9ggc",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-41080"
+   ]
+  },
+  {
+   "id": "GHSA-qppj-fm5r-hxr3",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-44487"
+   ]
+  },
+  {
+   "id": "GHSA-qxf4-chvg-4r8r",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-1935"
+   ]
+  },
+  {
+   "id": "GHSA-r29c-68gh-xp6x",
+   "severity": "Critical",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-41293"
+   ]
+  },
+  {
+   "id": "GHSA-r6j3-px5g-cq3x",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2023-45648"
+   ]
+  },
+  {
+   "id": "GHSA-wc4r-xq3c-5cf3",
+   "severity": "Medium",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-49125"
+   ]
+  },
+  {
+   "id": "GHSA-wm9w-rjj3-j356",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-34750"
+   ]
+  },
+  {
+   "id": "GHSA-wmwf-9ccg-fff5",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-55752"
+   ]
+  },
+  {
+   "id": "GHSA-wr62-c79q-cv37",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2025-52520"
+   ]
+  },
+  {
+   "id": "GHSA-x4m4-345f-5h5g",
+   "severity": "High",
+   "package": "tomcat-embed-core",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2026-34487"
+   ]
+  },
+  {
+   "id": "CVE-2024-23672",
+   "severity": "Medium",
+   "package": "tomcat-embed-websocket",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "CVE-2026-42498",
+   "severity": "High",
+   "package": "tomcat-embed-websocket",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": []
+  },
+  {
+   "id": "GHSA-m7jv-hq7h-mq7c",
+   "severity": "High",
+   "package": "tomcat-embed-websocket",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2020-13935"
+   ]
+  },
+  {
+   "id": "GHSA-v682-8vv8-vpwr",
+   "severity": "Medium",
+   "package": "tomcat-embed-websocket",
+   "version": "9.0.21",
+   "type": "java-archive",
+   "aliases": [
+    "CVE-2024-23672"
+   ]
+  }
+ ]
+}

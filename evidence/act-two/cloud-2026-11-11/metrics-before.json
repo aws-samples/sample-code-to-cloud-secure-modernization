@@ -1,0 +1,20 @@
+{
+  "phase": "before",
+  "jar": "MonoToMicroLegacy-0.0.1-SNAPSHOT.jar",
+  "bytes": 284200444,
+  "megabytes": 284.2,
+  "bundledLibraries": 263,
+  "awsSdkV1Jars": 175,
+  "cveMatches": 294,
+  "bySeverity": {
+    "Critical": 49,
+    "High": 136,
+    "Medium": 95,
+    "Low": 14
+  },
+  "grypeDb": {
+    "built": null,
+    "schemaVersion": null
+  },
+  "builtWith": "openjdk version \"11.0.33\" 2026-10-20 LTS"
+}

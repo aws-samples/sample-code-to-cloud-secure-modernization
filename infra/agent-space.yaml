@@ -1,0 +1,226 @@
+AWSTemplateFormatVersion: '2010-09-09'
+
+Description: >-
+  AWS Security Agent agent space for the code-to-cloud secure modernization demo.
+  Wires the deployed application stack's AWS resources in as environment context,
+  so findings can be prioritised against what the application can actually reach.
+  Deliberately a SEPARATE stack from legacy-stack.yaml - see the Rationale below.
+
+# ---------------------------------------------------------------------------
+# Rationale: why this is a separate stack taking parameters, not Fn::ImportValue
+#
+# The study scans the SAME application in two network topologies (`private`
+# and `edge-allowlist`, see docs/threat-model.md "Network exposure modes") and
+# reports the ranking delta. That means legacy-stack.yaml gets torn down and redeployed at least
+# once while this agent space stays put.
+#
+# CloudFormation refuses to delete a stack whose outputs are imported by
+# another. So adding Export blocks to legacy-stack.yaml and importing them here
+# would make exactly the experiment this project exists to run impossible. The
+# coupling is therefore explicit parameters, resolved at deploy time by
+# scripts/wire-agent-space.sh.
+#
+# Resource IDs are taken as parameters and ARNs are constructed with !Sub,
+# because the application stack outputs IDs and a reader should not have to
+# hand-assemble ARNs.
+# ---------------------------------------------------------------------------
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: {default: Acknowledgement}
+        Parameters: [AcknowledgeVulnerableApp]
+      - Label: {default: Identification}
+        Parameters: [AgentSpaceName, TargetStackName, TtlHours]
+      - Label: {default: AWS context to wire in}
+        Parameters: [VpcId, AppSecurityGroupId, DbSecurityGroupId, AppSubnetId,
+                     DbSubnetAId, DbSubnetBId, AppLogGroupName, FlowLogGroupName,
+                     ContextBucketName, LogBucketName, AppRoleName]
+      - Label: {default: Scanning}
+        Parameters: [ControlsScanning, GeneralPurposeScanning]
+
+Parameters:
+  AcknowledgeVulnerableApp:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(I-UNDERSTAND-THIS-DEPLOYS-VULNERABLE-CODE)?$'
+    Description: >-
+      Must be I-UNDERSTAND-THIS-DEPLOYS-VULNERABLE-CODE. This agent space is
+      pointed at an application with real, exploitable flaws.
+    NoEcho: false
+
+  AgentSpaceName:
+    Type: String
+    Default: c2c-secure-modernization
+    MinLength: 1
+    MaxLength: 64
+    Description: Name of the agent space.
+
+  TargetStackName:
+    Type: String
+    Default: c2c-secure-modernization
+    Description: >-
+      Name of the application stack whose resources are wired in. Recorded as a
+      tag so the two stacks can be correlated after the fact.
+
+  TtlHours:
+    Type: Number
+    Default: 24
+    MinValue: 1
+    MaxValue: 168
+    Description: Declared lifetime in hours (invariant I5). Recorded as a tag.
+
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC the application runs in.
+
+  AppSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Security group attached to the application instance.
+
+  DbSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Security group attached to the Aurora cluster.
+
+  AppSubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Private subnet holding the application instance.
+
+  DbSubnetAId:
+    Type: AWS::EC2::Subnet::Id
+    Description: First database subnet.
+
+  DbSubnetBId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Second database subnet.
+
+  AppLogGroupName:
+    Type: String
+    MinLength: 1
+    Description: CloudWatch log group the application writes to.
+
+  FlowLogGroupName:
+    Type: String
+    MinLength: 1
+    Description: CloudWatch log group receiving VPC flow logs.
+
+  ContextBucketName:
+    Type: String
+    MinLength: 3
+    Description: S3 bucket the application reads and writes.
+
+  LogBucketName:
+    Type: String
+    MinLength: 3
+    Description: S3 bucket holding access logs.
+
+  AppRoleName:
+    Type: String
+    MinLength: 1
+    Description: >-
+      IAM role name (not ARN) of the application instance role. This is the
+      single most informative piece of context here - it is what bounds the
+      blast radius of any finding in the application.
+
+  ControlsScanning:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Whether Controls are used for code review analysis.
+
+  GeneralPurposeScanning:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Whether general-purpose analysis is performed for code review.
+
+Rules:
+  MustAcknowledge:
+    Assertions:
+      - Assert: !Equals [!Ref AcknowledgeVulnerableApp, 'I-UNDERSTAND-THIS-DEPLOYS-VULNERABLE-CODE']
+        AssertDescription: >-
+          Set AcknowledgeVulnerableApp to I-UNDERSTAND-THIS-DEPLOYS-VULNERABLE-CODE.
+          This agent space is pointed at an application with known, exploitable issues.
+
+Resources:
+  AgentSpace:
+    Type: AWS::SecurityAgent::AgentSpace
+    Properties:
+      Name: !Ref AgentSpaceName
+      Description: !Sub >-
+        Code-to-cloud secure modernization demo. AWS context for application
+        stack ${TargetStackName}. The application under test has known, exploitable
+        issues. In private mode it has no inbound path; in edge-allowlist mode it is
+        reachable from one presenter address through a WAF that blocks by default.
+
+      # The environment context. This is what lets a finding be ranked by what
+      # it can actually reach, rather than by CVSS alone - the entire premise of
+      # the blog post this repository supports.
+      #
+      # Note on what is deliberately NOT here: SecretArns and LambdaFunctionArns.
+      # The resource schema describes both as holding *tester credentials for
+      # pentests*, not as environment context. The application's database secret
+      # is therefore not wired in - putting it here would misrepresent what it
+      # is, and we are not running a pentest.
+      AwsResources:
+        Vpcs:
+          - VpcArn: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/${VpcId}'
+            SecurityGroupArns:
+              - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/${AppSecurityGroupId}'
+              - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/${DbSecurityGroupId}'
+            SubnetArns:
+              - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/${AppSubnetId}'
+              - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/${DbSubnetAId}'
+              - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/${DbSubnetBId}'
+        LogGroups:
+          - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${AppLogGroupName}:*'
+          - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${FlowLogGroupName}:*'
+        S3Buckets:
+          - !Sub 'arn:${AWS::Partition}:s3:::${ContextBucketName}'
+          - !Sub 'arn:${AWS::Partition}:s3:::${LogBucketName}'
+        IamRoles:
+          - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${AppRoleName}'
+
+      CodeReviewSettings:
+        ControlsScanning: !Ref ControlsScanning
+        GeneralPurposeScanning: !Ref GeneralPurposeScanning
+
+      # IntegratedResources is deliberately absent. It requires an Integration
+      # id from a completed provider registration (an interactive OAuth flow
+      # against GitHub / GitLab / Bitbucket / Azure DevOps), which cannot be
+      # created from CloudFormation. Wire the repository in after registering
+      # the provider - see Outputs.NextStep.
+
+      Tags:
+        - {Key: Project, Value: code-to-cloud-secure-modernization}
+        - {Key: Owner, Value: your-github-user}
+        - {Key: TargetStack, Value: !Ref TargetStackName}
+        - {Key: TTLHours, Value: !Ref TtlHours}
+        - {Key: ContainsVulnerableCode, Value: 'true'}
+
+Outputs:
+  AgentSpaceId:
+    Description: Identifier of the agent space. Needed for every subsequent call.
+    Value: !GetAtt AgentSpace.AgentSpaceId
+
+  WiredContext:
+    Description: What environment context this agent space can see.
+    Value: !Sub >-
+      1 VPC (${VpcId}), 2 security groups, 3 subnets, 2 log groups,
+      2 S3 buckets, 1 IAM role (${AppRoleName}).
+
+  TtlHours:
+    Description: >-
+      Declared lifetime in hours (invariant I5). CloudFormation cannot compute a
+      deadline; infra/ttl-check.sh derives it from this stack's CreationTime and
+      its TTLHours stack tag.
+    Value: !Ref TtlHours
+
+  NextStep:
+    Description: >-
+      Register a source-code provider, then attach the repository. Provider
+      registration is interactive and cannot be done from CloudFormation.
+    Value: !Sub >-
+      aws securityagent initiate-provider-registration --region ${AWS::Region}
+      # then: aws securityagent create-integration ...
+      # then add IntegratedResources to this stack with the returned Integration id

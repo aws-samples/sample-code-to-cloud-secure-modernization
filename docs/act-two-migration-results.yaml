@@ -1,0 +1,31 @@
+repo: MonoToMicroLegacy
+spring_boot_source: "2.1.6.RELEASE"
+spring_boot_target: "4.1.2"
+build_tool: gradle
+java_version: "21"
+gradle_version: "8.14.5"
+results:
+  compilation: PASS
+  test_integrity: PASS
+  unit_tests:
+    total: 0
+    passed: 0
+    failed: 0
+    skipped: 0
+    test_files: 0
+    test_methods: 0
+    test_execution: 0
+  deprecated_patterns:
+    jackson2_imports: 0
+    mockbean_spybean: 0
+    antmatchers: 0
+    authorize_requests: 0
+    security_dsl_and: 0
+    starter_web: 0
+    property_mapper_always_applying_not_null: 0
+    javax_jakarta_imports: 0
+manual_review_needed:
+  - "OAuth2 resource-server token material must be supplied via spring.security.oauth2.resourceserver.jwt.* (issuer-uri / jwk-set-uri or public-key-location); the legacy spring-security-jwt signing-key setup has no Boot 4 equivalent."
+  - "@EnableWebMvc is retained in MVCConfig; confirm this is intentional since it disables Spring Boot MVC auto-configuration."
+  - "No test sources exist in the project, so there is no automated regression gate for this migration; functional verification must be done manually or by adding tests."
+  - "BootJar.launchScript() was removed in Spring Boot 4; the call is now a documented no-op. If the deployment relied on the embedded launch script, replace it with a systemd unit or container entrypoint."

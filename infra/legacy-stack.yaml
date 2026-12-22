@@ -1,0 +1,844 @@
+AWSTemplateFormatVersion: '2010-09-09'
+
+Description: >-
+  Sandbox environment for the code-to-cloud secure modernization demo. Deploys the
+  unishop MonoToMicroLegacy workshop application, which has known exploitable issues, so that AWS Continuum has real AWS
+  context to build a graph from. Purpose-built, not a fork of the upstream template: it drops DMS,
+  Refactor Spaces and the second database, fixes the three blockers in docs/deploy-readiness.md, and
+  supports the two network-exposure modes in docs/threat-model.md ("Network exposure modes").
+
+  THE APPLICATION THIS DEPLOYS HAS KNOWN EXPLOITABLE ISSUES. Sandbox accounts only. Read
+  docs/threat-model.md before deploying.
+
+Metadata:
+  # This template is the "production-quality" side of the path segregation in
+  # docs/threat-model.md ("Path segregation"). The vulnerable code lives in the application,
+  # never in the infrastructure. Nothing here is intentionally weak.
+  cfn-lint:
+    config:
+      regions:
+        - us-east-1
+        - us-west-2
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: {default: Safety gates (read docs/threat-model.md first)}
+        Parameters: [AcknowledgeVulnerableApp, TtlHours, BudgetLimitUsd, AlertEmail]
+      - Label: {default: Network exposure (docs/threat-model.md)}
+        Parameters: [NetworkExposure, PresenterCidr]
+      - Label: {default: Sizing and versions}
+        Parameters: [DbInstanceClass, DbEngineVersion, AppInstanceType, LatestAmiId]
+
+Parameters:
+  AcknowledgeVulnerableApp:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(I-UNDERSTAND-THIS-DEPLOYS-VULNERABLE-CODE)?$'
+    Description: >-
+      Must be set to I-UNDERSTAND-THIS-DEPLOYS-VULNERABLE-CODE. Enforces invariant I2. The empty
+      default means a casual deploy fails rather than succeeding quietly.
+    ConstraintDescription: Must be exactly I-UNDERSTAND-THIS-DEPLOYS-VULNERABLE-CODE
+
+  NetworkExposure:
+    Type: String
+    Default: private
+    AllowedValues: [private, edge-allowlist]
+    Description: >-
+      private        - no inbound path at all. Reach the app by SSM Session Manager port-forward.
+      edge-allowlist - internet-facing ALB reachable ONLY from PresenterCidr, fronted by a WAF web
+                       ACL that blocks by default. Gives the context graph a real path from an
+                       untrusted network without being reachable by strangers. See
+                       docs/threat-model.md, "Network exposure modes".
+
+  PresenterCidr:
+    Type: String
+    Default: 203.0.113.5/32
+    AllowedPattern: '^(\d{1,3}\.){3}\d{1,3}/(3[0-2]|2[0-9]|1[0-9]|[0-9])$'
+    Description: >-
+      Required when NetworkExposure is edge-allowlist. A single presenter address.
+      The default is RFC 5737 documentation space, which routes nowhere - so forgetting to set it
+      fails CLOSED rather than opening the edge. The Rules block below refuses both 0.0.0.0/0 and
+      the placeholder, forcing a conscious choice.
+
+  TtlHours:
+    Type: Number
+    Default: 8
+    MinValue: 1
+    MaxValue: 72
+    Description: Hours after which this stack should be torn down. Tagged on every resource (I5).
+
+  BudgetLimitUsd:
+    Type: Number
+    Default: 200
+    MinValue: 10
+    Description: Monthly budget. Alerts at 50/80/100 percent. Guards threat T-14.
+
+  AlertEmail:
+    Type: String
+    AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+    Description: Address for budget alerts, alarms and database events. No default - someone must own the spend.
+
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.medium
+    AllowedValues: [db.t4g.medium, db.t4g.large, db.r6g.large]
+    Description: >-
+      Blocker B-3. Upstream used db.r6i.2xlarge, sized for a migration demo we are not running.
+
+  DbEngineVersion:
+    Type: String
+    Default: 8.0.mysql_aurora.3.08.2
+    Description: >-
+      Blocker B-1. Upstream pinned 5.7.mysql_aurora.2.11.2; Aurora MySQL 2 is past end of standard
+      support and RDS is expected to refuse it. VERIFY THIS VALUE BEFORE DEPLOYING:
+      aws rds describe-db-engine-versions --engine aurora-mysql --query
+      'DBEngineVersions[].EngineVersion'
+
+  AppInstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues: [t3.small, t3.medium]
+
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Conditions:
+  IsEdge: !Equals [!Ref NetworkExposure, edge-allowlist]
+
+Rules:
+  AcknowledgementRequired:
+    Assertions:
+      - Assert: !Equals [!Ref AcknowledgeVulnerableApp, 'I-UNDERSTAND-THIS-DEPLOYS-VULNERABLE-CODE']
+        AssertDescription: >-
+          Refusing to deploy. This stack runs an application with documented, exploitable flaws.
+          Set AcknowledgeVulnerableApp to I-UNDERSTAND-THIS-DEPLOYS-VULNERABLE-CODE and deploy only
+          into a sandbox account with no customer data. See docs/threat-model.md T-07.
+
+  PresenterCidrRequiredForEdge:
+    RuleCondition: !Equals [!Ref NetworkExposure, edge-allowlist]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref PresenterCidr, '203.0.113.5/32']]
+        AssertDescription: >-
+          PresenterCidr is still the RFC 5737 documentation placeholder. Set it to your actual
+          address, e.g. 198.51.100.7/32. Nothing would be able to reach the load balancer as-is.
+      - Assert: !Not [!Equals [!Ref PresenterCidr, '0.0.0.0/0']]
+        AssertDescription: >-
+          0.0.0.0/0 is refused. That is blocker B-2 and it violates invariant I1. Use a single
+          presenter address.
+
+Resources:
+
+  # ---------------------------------------------------------------- network
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-vpc'}]
+
+  FlowLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/vpc/${AWS::StackName}/flowlogs'
+      RetentionInDays: 7
+      KmsKeyId: !GetAtt LogKey.Arn
+
+  FlowLogRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: vpc-flow-logs.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:  # only on behalf of this account's flow logs (confused deputy)
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc-flow-log/*'}
+      Policies:
+        - PolicyName: write-flow-logs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
+                Resource: !Sub '${FlowLogGroup.Arn}:*'
+
+  # Flow logs are not decoration here: T-01 and T-10 both depend on being able to
+  # see whether anything reached the vulnerable app.
+  FlowLog:
+    Type: AWS::EC2::FlowLog
+    Properties:
+      ResourceId: !Ref Vpc
+      ResourceType: VPC
+      TrafficType: ALL
+      LogDestinationType: cloud-watch-logs
+      LogGroupName: !Ref FlowLogGroup
+      DeliverLogsPermissionArn: !GetAtt FlowLogRole.Arn
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+  IgwAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.0.0/24
+      AvailabilityZone: !Select [0, !GetAZs '']
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-public-a'}]
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [1, !GetAZs '']
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-public-b'}]
+
+  # The application never sits in a public subnet, in either mode.
+  AppSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.10.0/24
+      AvailabilityZone: !Select [0, !GetAZs '']
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-app'}]
+  DbSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.20.0/24
+      AvailabilityZone: !Select [0, !GetAZs '']
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-db-a'}]
+  DbSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.21.0/24
+      AvailabilityZone: !Select [1, !GetAZs '']
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-db-b'}]
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  PublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: IgwAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  PublicSubnetARta:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnetA, RouteTableId: !Ref PublicRouteTable}
+  PublicSubnetBRta:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicSubnetB, RouteTableId: !Ref PublicRouteTable}
+
+  NatEip:
+    Type: AWS::EC2::EIP
+    Properties: {Domain: vpc}
+  # One NAT, not the two upstream used (blocker B-3). Egress only: it gives the
+  # instance yum, S3 and SSM without creating any inbound path.
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt NatEip.AllocationId
+      SubnetId: !Ref PublicSubnetA
+
+  PrivateRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  PrivateRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+  AppSubnetRta:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref AppSubnet, RouteTableId: !Ref PrivateRouteTable}
+
+  # ---------------------------------------------------------------- keys
+  LogKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: !Sub 'CMK for ${AWS::StackName} log groups'
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowAccountAdmin
+            Effect: Allow
+            Principal: {AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'}
+            Action: 'kms:*'  # CloudFormation's default key-policy grant to the account; for production, split key administrators from key users
+            Resource: '*'
+          - Sid: AllowLogs
+            Effect: Allow
+            Principal: {Service: !Sub 'logs.${AWS::Region}.amazonaws.com'}
+            Action: [kms:Encrypt, kms:Decrypt, kms:ReEncrypt*, kms:GenerateDataKey*, kms:Describe*]
+            Resource: '*'
+            Condition:
+              ArnLike:
+                'kms:EncryptionContext:aws:logs:arn': !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:*'
+
+  # ---------------------------------------------------------------- storage
+  LogBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      # Logs its own access rather than suppressing Security Hub S3.9; the AWS Managed Services guide
+      # offers self-logging as that alternative. Each delivery is itself logged, a slow loop of small
+      # files, so the rule below expires them after 7 days. Log delivery itself is not charged.
+      LoggingConfiguration: {LogFilePrefix: log-bucket/}
+      LifecycleConfiguration:
+        Rules:
+          - {Id: ExpireOwnAccessLogs, Status: Enabled, Prefix: log-bucket/, ExpirationInDays: 7,
+             NoncurrentVersionExpiration: {NoncurrentDays: 1}}
+          - {Id: ExpireContextBucketAccessLogs, Status: Enabled, Prefix: context-bucket/, ExpirationInDays: 30,
+             NoncurrentVersionExpiration: {NoncurrentDays: 1}}
+          - {Id: ExpireLoadBalancerAccessLogs, Status: Enabled, Prefix: alb/, ExpirationInDays: 30,
+             NoncurrentVersionExpiration: {NoncurrentDays: 1}}
+
+  # Business context for AWS Continuum: security.md, ADRs, SOPs.
+  ContextBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      LoggingConfiguration:
+        DestinationBucketName: !Ref LogBucket
+        LogFilePrefix: context-bucket/
+      # Current objects stay, because AWS Continuum reads them; replaced versions and
+      # abandoned uploads do not.
+      LifecycleConfiguration:
+        Rules:
+          - {Id: ExpireReplacedVersions, Status: Enabled, NoncurrentVersionExpiration: {NoncurrentDays: 30},
+             AbortIncompleteMultipartUpload: {DaysAfterInitiation: 7}}
+
+  # With BucketOwnerEnforced, ACLs are disabled and S3 server access logs are
+  # delivered only if this policy grants the logging service principal. Before
+  # this policy existed, ContextBucket's access logs were not being delivered.
+  LogBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref LogBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowServerAccessLogDelivery
+            Effect: Allow
+            Principal: {Service: logging.s3.amazonaws.com}
+            Action: 's3:PutObject'
+            Resource: [!Sub '${LogBucket.Arn}/context-bucket/*', !Sub '${LogBucket.Arn}/log-bucket/*']
+            Condition:
+              ArnLike: {'aws:SourceArn': [!GetAtt ContextBucket.Arn, !GetAtt LogBucket.Arn]}
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+          # Edge mode's load balancer access logs. The account ID in the path means only this
+          # account's load balancers can write here.
+          - Sid: AllowLoadBalancerAccessLogs
+            Effect: Allow
+            Principal: {Service: logdelivery.elasticloadbalancing.amazonaws.com}
+            Action: 's3:PutObject'
+            Resource: !Sub '${LogBucket.Arn}/alb/AWSLogs/${AWS::AccountId}/*'
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt LogBucket.Arn
+              - !Sub '${LogBucket.Arn}/*'
+            Condition:
+              Bool: {'aws:SecureTransport': 'false'}
+
+  ContextBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ContextBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt ContextBucket.Arn
+              - !Sub '${ContextBucket.Arn}/*'
+            Condition:
+              Bool: {'aws:SecureTransport': 'false'}
+
+  # ---------------------------------------------------------------- database
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: !Sub '${AWS::StackName} aurora subnets'
+      SubnetIds: [!Ref DbSubnetA, !Ref DbSubnetB]
+
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Aurora - accepts MySQL only from the application instance
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - Description: MySQL from the application security group
+          IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !Ref AppSecurityGroup
+      SecurityGroupEgress:
+        - Description: No egress required from the database
+          IpProtocol: '-1'
+          CidrIp: 127.0.0.1/32
+
+  # No hardcoded credential anywhere in this template. The upstream one carries the
+  # same password in three places (findings F-02 and F-11) - that is a finding in the
+  # application under test, not a pattern to copy into our own infrastructure.
+  AuroraCluster:
+    Type: AWS::RDS::DBCluster
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      Engine: aurora-mysql
+      EngineVersion: !Ref DbEngineVersion
+      DatabaseName: unishop
+      MasterUsername: admin
+      ManageMasterUserPassword: true
+      StorageEncrypted: true
+      EnableIAMDatabaseAuthentication: true
+      BackupRetentionPeriod: 1
+      DeletionProtection: true  # infra/teardown.sh turns it off, after confirmation, to delete
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VpcSecurityGroupIds: [!GetAtt DbSecurityGroup.GroupId]
+      EnableCloudwatchLogsExports: [audit, error]
+
+  AuroraInstance:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBClusterIdentifier: !Ref AuroraCluster
+      Engine: aurora-mysql
+      DBInstanceClass: !Ref DbInstanceClass
+      PubliclyAccessible: false
+      EnablePerformanceInsights: true
+      PerformanceInsightsRetentionPeriod: 7
+      MonitoringInterval: 60
+      MonitoringRoleArn: !GetAtt RdsMonitoringRole.Arn
+
+  RdsMonitoringRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: monitoring.rds.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:  # only on behalf of this account's databases (confused deputy)
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:*'}
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole'
+
+  # ---------------------------------------------------------------- application
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      cfn_nag:
+        rules_to_suppress:
+          - id: W5
+            reason: T-17. HTTPS-only egress through the NAT gateway, needed to fetch packages; there is no inbound path.
+    Properties:
+      GroupDescription: >-
+        Application instance. No ingress in private mode. In edge-allowlist mode, port 8080 from the
+        load balancer security group only - never from a CIDR, and never from 0.0.0.0/0 (blocker B-2).
+      VpcId: !Ref Vpc
+      # Egress is HTTPS only (threat T-17). Package installation, S3, SSM and the
+      # CloudWatch agent all use 443. DNS, NTP and instance metadata go to
+      # link-local or VPC-reserved addresses that security groups do not filter.
+      # MySQL to the database is a separate rule below, because a rule referencing
+      # DbSecurityGroup here would be circular with its ingress rule.
+      SecurityGroupEgress:
+        - Description: HTTPS for package installation, S3, SSM and CloudWatch
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+
+  AppEgressToDb:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      Description: MySQL to the database security group only
+      GroupId: !Ref AppSecurityGroup
+      IpProtocol: tcp
+      FromPort: 3306
+      ToPort: 3306
+      DestinationSecurityGroupId: !Ref DbSecurityGroup
+
+  AppIngressFromAlb:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: IsEdge
+    Properties:
+      Description: Application port from the load balancer only
+      GroupId: !Ref AppSecurityGroup
+      IpProtocol: tcp
+      FromPort: 8080
+      ToPort: 8080
+      SourceSecurityGroupId: !Ref AlbSecurityGroup
+
+  AppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/ec2/${AWS::StackName}/app'
+      RetentionInDays: 7
+      KmsKeyId: !GetAtt LogKey.Arn
+
+  # Deliberately minimal. T-03 exists because a published sample's IAM policy becomes
+  # a template that propagates: SSM for access, logs for the app, read of the generated
+  # database secret. Nothing else.
+  AppRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore'
+      Policies:
+        - PolicyName: app-least-privilege
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: WriteOwnLogs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub '${AppLogGroup.Arn}:*'
+              - Sid: ReadGeneratedDbSecret
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !GetAtt AuroraCluster.MasterUserSecret.SecretArn
+
+  AppInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref AppRole]}
+
+  AppInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref AppInstanceType
+      IamInstanceProfile: !Ref AppInstanceProfile
+      SubnetId: !Ref AppSubnet
+      SecurityGroupIds: [!GetAtt AppSecurityGroup.GroupId]
+      # IMDSv2 required, hop limit 1. Mitigation for T-01: stops the vulnerable
+      # application from being used to read instance credentials.
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {VolumeSize: 20, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+      Tags:
+        - {Key: Name, Value: !Sub '${AWS::StackName}-app'}
+        - {Key: ContainsVulnerableCode, Value: 'true'}
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euo pipefail
+          dnf -y install java-11-amazon-corretto-headless amazon-cloudwatch-agent
+          # The application jar is built and staged separately. This template provisions
+          # the environment the context graph reads; it does not vendor the vulnerable app.
+          # See legacy-app/fetch.sh and docs/findings-baseline.md section 5.
+          echo "${AWS::StackName} provisioned. Stage the application jar, then start it." \
+            > /var/log/c2c-bootstrap.log
+
+  # ---------------------------------------------------------------- conditional edge
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: IsEdge
+    Properties:
+      GroupDescription: Load balancer - presenter address only. Never 0.0.0.0/0 (blocker B-2).
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - Description: HTTP from the presenter address only
+          IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: !Ref PresenterCidr
+      SecurityGroupEgress:
+        - Description: To the application security group
+          IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          DestinationSecurityGroupId: !Ref AppSecurityGroup
+
+  Alb:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Condition: IsEdge
+    DependsOn: LogBucketPolicy  # access logs are checked against the grant when the ALB is created
+    Properties:
+      Scheme: internet-facing
+      Type: application
+      Subnets: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+      SecurityGroups: [!GetAtt AlbSecurityGroup.GroupId]
+      LoadBalancerAttributes:
+        - {Key: access_logs.s3.enabled, Value: 'true'}
+        - {Key: access_logs.s3.bucket, Value: !Ref LogBucket}
+        - {Key: access_logs.s3.prefix, Value: alb}
+        - {Key: routing.http.drop_invalid_header_fields.enabled, Value: 'true'}
+        - {Key: deletion_protection.enabled, Value: 'false'}
+
+  AlbTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Condition: IsEdge
+    Properties:
+      VpcId: !Ref Vpc
+      Port: 8080
+      Protocol: HTTP
+      TargetType: instance
+      Targets: [{Id: !Ref AppInstance}]
+      HealthCheckPath: /
+      HealthCheckIntervalSeconds: 30
+
+  AlbListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Condition: IsEdge
+    Metadata:
+      cfn_nag:
+        rules_to_suppress:
+          - id: W56
+            reason: Accepted risk T-31. Edge mode only, one presenter address, synthetic users; a sample cannot assume a domain or certificate.
+    Properties:
+      LoadBalancerArn: !Ref Alb
+      Port: 80
+      Protocol: HTTP
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref AlbTargetGroup}]
+
+  PresenterIpSet:
+    Type: AWS::WAFv2::IPSet
+    Condition: IsEdge
+    Properties:
+      Scope: REGIONAL
+      IPAddressVersion: IPV4
+      Addresses: [!Ref PresenterCidr]
+
+  # Second enforcement layer, and the web ACL is itself context the AWS Continuum
+  # collector reads. Default action is Block, so a misconfigured rule fails closed.
+  WebAcl:
+    Type: AWS::WAFv2::WebACL
+    Condition: IsEdge
+    Properties:
+      Scope: REGIONAL
+      DefaultAction: {Block: {}}
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        MetricName: !Sub '${AWS::StackName}-webacl'
+        SampledRequestsEnabled: true
+      Rules:
+        - Name: allow-presenter-only
+          Priority: 0
+          Action: {Allow: {}}
+          Statement:
+            IPSetReferenceStatement: {Arn: !GetAtt PresenterIpSet.Arn}
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: !Sub '${AWS::StackName}-allow-presenter'
+            SampledRequestsEnabled: true
+
+  WebAclAssociation:
+    Type: AWS::WAFv2::WebACLAssociation
+    Condition: IsEdge
+    Properties:
+      ResourceArn: !Ref Alb
+      WebACLArn: !GetAtt WebAcl.Arn
+
+  # ---------------------------------------------------------------- cost guard (T-14)
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub '${AWS::StackName}-budget'
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: !Ref BudgetLimitUsd, Unit: USD}
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+
+  # ---------------------------------------------------------------- alerting (T-10)
+  # One topic carries the alarms and the database's events to AlertEmail. Confirm the
+  # subscription email after the first deploy. The key is customer managed because AWS
+  # services that publish to an encrypted topic cannot use the AWS managed SNS key.
+  AlertKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: !Sub 'CMK for the ${AWS::StackName} alert topic'
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowAccountAdmin
+            Effect: Allow
+            Principal: {AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'}
+            Action: 'kms:*'  # CloudFormation's default key-policy grant to the account; for production, split key administrators from key users
+            Resource: '*'
+          - Sid: AllowAlertPublishers
+            Effect: Allow
+            Principal: {Service: [cloudwatch.amazonaws.com, events.rds.amazonaws.com]}
+            Action: [kms:Decrypt, kms:GenerateDataKey*]
+            Resource: '*'
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      KmsMasterKeyId: !Ref AlertKey
+      Subscription: [{Protocol: email, Endpoint: !Ref AlertEmail}]
+
+  # Replaces the default topic policy: only this account's alarms and databases may publish.
+  AlertTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref AlertTopic]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowAlarms
+            Effect: Allow
+            Principal: {Service: cloudwatch.amazonaws.com}
+            Action: sns:Publish
+            Resource: !Ref AlertTopic
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:*'}
+          - Sid: AllowDatabaseEvents
+            Effect: Allow
+            Principal: {Service: events.rds.amazonaws.com}
+            Action: sns:Publish
+            Resource: !Ref AlertTopic
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:*'}
+
+  DbEventSubscription:
+    Type: AWS::RDS::EventSubscription
+    Properties:
+      SnsTopicArn: !Ref AlertTopic
+      SourceType: db-cluster
+      SourceIds: [!Ref AuroraCluster]
+      Enabled: true  # every event category: failover, failure, maintenance, notification, ...
+
+  AppStatusCheckAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The application instance failed an EC2 status check for two minutes
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions: [{Name: InstanceId, Value: !Ref AppInstance}]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions: [!Ref AlertTopic]
+
+  DbCpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Database CPU above 80 percent for 15 minutes
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions: [{Name: DBClusterIdentifier, Value: !Ref AuroraCluster}]
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref AlertTopic]
+
+Outputs:
+  NetworkExposureMode:
+    Description: Which network exposure mode this stack is running in
+    Value: !Ref NetworkExposure
+
+  TtlHours:
+    Description: >-
+      Declared lifetime in hours (invariant I5). This is NOT a deadline:
+      CloudFormation has no "now plus N hours" function, so a template cannot
+      output the instant it expires. Derive it from this stack's CreationTime.
+      Run `bash infra/ttl-check.sh` to do that for every project stack.
+
+      This output was previously named TeardownBy and described as the time to
+      tear down by, while emitting a bare hour count. That is why the first
+      deploy ran 15h50m past its 8-hour TTL without anyone noticing: the stack
+      advertised a deadline it was not actually reporting.
+    Value: !Ref TtlHours
+
+  SsmPortForwardCommand:
+    Description: How to reach the application without any inbound network path
+    Value: !Sub >-
+      aws ssm start-session --target ${AppInstance} --document-name AWS-StartPortForwardingSession
+      --parameters '{"portNumber":["8080"],"localPortNumber":["8080"]}'
+
+  AppInstanceId:
+    Value: !Ref AppInstance
+
+  ContextBucketName:
+    Description: Upload security.md, ADRs and SOPs here as AWS Continuum business context
+    Value: !Ref ContextBucket
+
+  DbSecretArn:
+    Description: RDS-managed master credential. Nothing is hardcoded in this template.
+    Value: !GetAtt AuroraCluster.MasterUserSecret.SecretArn
+
+  AlbDnsName:
+    Condition: IsEdge
+    Description: Reachable only from PresenterCidr, behind a default-block WAF web ACL
+    Value: !GetAtt Alb.DNSName

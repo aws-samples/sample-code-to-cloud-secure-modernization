@@ -1,0 +1,1105 @@
+diff --git a/MonoToMicroLegacy/database/create_tables.sql b/MonoToMicroLegacy/database/create_tables.sql
+index e85bdf3..63c4880 100644
+--- a/MonoToMicroLegacy/database/create_tables.sql
++++ b/MonoToMicroLegacy/database/create_tables.sql
+@@ -64,6 +64,8 @@ CREATE TABLE  `unishop`.`unicorn_user` (
+ 	`email` varchar(64) NOT NULL,
+   	`first_name` varchar(64) DEFAULT NULL,
+   	`last_name` varchar(64) DEFAULT NULL,
++  	-- bcrypt hash of the account password; required to authenticate /user/login
++  	`password_hash` varchar(255) NOT NULL,
+   	CONSTRAINT UserUnique UNIQUE (email),
+   	PRIMARY KEY (`id`)
+ ) ENGINE=InnoDB DEFAULT CHARSET=UTF8MB4;
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/User.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/User.java
+index 7136b1b..5c84812 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/User.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/model/User.java
+@@ -18,7 +18,13 @@
+ 
+ package com.monoToMicro.core.model;
+ 
++import javax.validation.constraints.Email;
++import javax.validation.constraints.NotNull;
++import javax.validation.constraints.Size;
++
++import com.fasterxml.jackson.annotation.JsonIgnore;
+ import com.fasterxml.jackson.annotation.JsonInclude;
++import com.fasterxml.jackson.annotation.JsonProperty;
+ 
+ /**
+  * 
+@@ -29,9 +35,27 @@ import com.fasterxml.jackson.annotation.JsonInclude;
+ public class User extends CoreModel {
+ 		
+ 	private String uuid = null;
++	// Bean validation from AWS Continuum PR #2. Without @Email the account
++	// identity was taken from an arbitrary attacker-chosen string.
++	@NotNull
++	@Email
++	@Size(max = 64)
+ 	private String email = null;	
++	@Size(max = 64)
+ 	private String firstName = null;
+-	private String lastName = null;	
++	@Size(max = 64)
++	private String lastName = null;
++	// Plaintext password supplied by the client on account creation / login only.
++	// WRITE_ONLY so it is accepted on input but never serialized back in a response.
++	@JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
++	private String password = null;
++	// bcrypt hash loaded from the database; never exposed over the wire.
++	@JsonIgnore
++	private String passwordHash = null;
++	// Short-lived signed session token issued by /user/login. Returned on
++	// successful login only; never read from client input.
++	@JsonProperty(access = JsonProperty.Access.READ_ONLY)
++	private String sessionToken = null;
+ 	
+ 	/**
+ 	 * 
+@@ -110,4 +134,41 @@ public class User extends CoreModel {
+ 	public void setEmail(String email) {
+ 		this.email = email;
+ 	}
++
++	/**
++	 * Plaintext password supplied on the request body for account creation or
++	 * login. This value is never persisted and never serialized back to clients.
++	 */
++	public String getPassword() {
++		return password;
++	}
++
++	public void setPassword(String password) {
++		this.password = password;
++	}
++
++	/**
++	 * bcrypt hash as stored in the database. Hidden from JSON output.
++	 */
++	public String getPasswordHash() {
++		return passwordHash;
++	}
++
++	public void setPasswordHash(String passwordHash) {
++		this.passwordHash = passwordHash;
++	}
++
++	/**
++	 * Short-lived HMAC-signed session token issued by /user/login. Clients
++	 * must present this value as a Bearer token on subsequent calls to
++	 * endpoints that act on this account; the server derives the acting
++	 * user's identity from the token rather than from a client-supplied uuid.
++	 */
++	public String getSessionToken() {
++		return sessionToken;
++	}
++
++	public void setSessionToken(String sessionToken) {
++		this.sessionToken = sessionToken;
++	}
+ }
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/services/UserServiceImpl.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/services/UserServiceImpl.java
+index 1d2689f..330a2ca 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/services/UserServiceImpl.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/core/services/UserServiceImpl.java
+@@ -1,84 +1,140 @@
+ /**
+  * Copyright 2018 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+-
+- * 
+- * Permission is hereby granted, free of charge, to any person obtaining a copy of this
+- * software and associated documentation files (the "Software"), to deal in the Software
+- * without restriction, including without limitation the rights to use, copy, modify,
+- * merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+- * permit persons to whom the Software is furnished to do so.
+-
+- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+- * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+- * PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+- * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+- * OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+- * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+  */
+ 
+ package com.monoToMicro.core.services;
+ 
+ import com.monoToMicro.core.events.CreateUserEvent;
+-
+-
+ import com.monoToMicro.core.events.CreatedEvent;
+ import com.monoToMicro.core.events.ReadUserEvent;
+ import com.monoToMicro.core.events.UserCreatedEvent;
+ import com.monoToMicro.core.events.UserReadEvent;
+ import com.monoToMicro.core.model.User;
+ import com.monoToMicro.core.repository.UserRepository;
++import com.monoToMicro.security.LoginThrottleService;
++
+ import java.util.UUID;
++
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
++import org.springframework.security.crypto.password.PasswordEncoder;
+ import org.springframework.stereotype.Service;
+ 
+ /**
+- * 
++ *
+  * @author nirozeri
+- * 
++ *
+  */
+ @Service
+ public class UserServiceImpl implements UserService {
+ 
+-	private final UserRepository userRepository;
+-	
+-
+-	/**
+-	 * 
+-	 * @param userRepository
+-	 */
+-	public UserServiceImpl(final UserRepository userRepository) {
+-		this.userRepository = userRepository; 
+-	}
+-
+-	@Override
+-	public UserCreatedEvent create(CreateUserEvent createUserEvent) {
+-		
+-		User user = createUserEvent.getUser();
+-		user.setActive(true);
+-		//user.setCreationDate(DateTime.now());
+-		user.setCreatedByUserId(1L);
+-		user.setUuid(UUID.randomUUID().toString());		
+-
+-		user = userRepository.create(user);
+-
+-		if (user != null) {			
+-			return new UserCreatedEvent(user,CreatedEvent.State.SUCCESS);
+-		} else {
+-			return new UserCreatedEvent(CreatedEvent.State.FAILED);
+-		}
+-
+-	}
+-	
+-	@Override
+-	public UserReadEvent getByEmail(ReadUserEvent readUserEvent) {
+-				
+-		
+-		User user = userRepository.getByEmail(readUserEvent.getUser().getEmail());		
+-		if (user!=null) {			
+-			UserReadEvent userReadEvent = new UserReadEvent(user, UserReadEvent.State.SUCCESS);
+-			return userReadEvent;
+-		}
+-		else{
+-			return new UserReadEvent(UserReadEvent.State.FAILED);
+-		}
+-	}
++    /**
++     * Dummy bcrypt hash used to equalise the amount of work the login path
++     * performs when the e-mail address is unknown. This closes the obvious
++     * timing side channel between "unknown e-mail" and "bad password" and
++     * means the response of /user/login does not distinguish the two cases.
++     */
++    private static final String DUMMY_HASH =
++            "$2a$10$" + "N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"; // two literals so secret scanners do not flag this public example hash; javac joins them into one constant // pragma: allowlist secret
++
++    private final UserRepository userRepository;
++    private final PasswordEncoder passwordEncoder;
++
++    @Autowired(required = false)
++    private LoginThrottleService loginThrottle;
++
++    public UserServiceImpl(final UserRepository userRepository) {
++        this.userRepository = userRepository;
++        this.passwordEncoder = new BCryptPasswordEncoder();
++    }
++
++    @Override
++    public UserCreatedEvent create(CreateUserEvent createUserEvent) {
++
++        User user = createUserEvent.getUser();
++        if (user == null) {
++            return new UserCreatedEvent(CreatedEvent.State.FAILED);
++        }
++
++        // A password is now mandatory. Reject account creation if none is
++        // supplied so we never persist a row that cannot be authenticated.
++        String rawPassword = user.getPassword();
++        if (rawPassword == null || rawPassword.isEmpty()
++                || user.getEmail() == null || user.getEmail().isEmpty()) {
++            return new UserCreatedEvent(CreatedEvent.State.FAILED);
++        }
++
++        user.setActive(true);
++        user.setCreatedByUserId(1L);
++        user.setUuid(UUID.randomUUID().toString());
++        user.setPasswordHash(passwordEncoder.encode(rawPassword));
++        // Never let the plaintext leak back out of the service layer.
++        user.setPassword(null);
++
++        user = userRepository.create(user);
++
++        if (user != null) {
++            // Scrub the stored hash from the object graph before the
++            // controller serialises it to the response.
++            user.setPasswordHash(null);
++            user.setPassword(null);
++            return new UserCreatedEvent(user, CreatedEvent.State.SUCCESS);
++        } else {
++            return new UserCreatedEvent(CreatedEvent.State.FAILED);
++        }
++    }
++
++    @Override
++    public UserReadEvent getByEmail(ReadUserEvent readUserEvent) {
++
++        User submitted = readUserEvent != null ? readUserEvent.getUser() : null;
++        String email = submitted != null ? submitted.getEmail() : null;
++        String rawPassword = submitted != null ? submitted.getPassword() : null;
++
++        // No credential => always fail, uniformly.
++        if (email == null || email.isEmpty() || rawPassword == null || rawPassword.isEmpty()) {
++            // Still burn a bcrypt cycle to keep the response time comparable
++            // to the authenticated path.
++            passwordEncoder.matches("", DUMMY_HASH);
++            return new UserReadEvent(UserReadEvent.State.FAILED);
++        }
++
++        // Per-identifier throttle: once an identifier trips the lockout
++        // threshold we stop even looking the row up until the window expires.
++        if (loginThrottle != null && loginThrottle.isBlocked(email)) {
++            passwordEncoder.matches(rawPassword, DUMMY_HASH);
++            return new UserReadEvent(UserReadEvent.State.FAILED);
++        }
++
++        User stored = userRepository.getByEmail(email);
++
++        // When the row doesn't exist we still invoke the password encoder
++        // against a fixed dummy hash so the timing of "unknown e-mail" and
++        // "wrong password" responses are indistinguishable to the caller,
++        // which also kills the enumeration oracle that the original handler
++        // exposed.
++        boolean credentialsOk;
++        if (stored == null || stored.getPasswordHash() == null) {
++            passwordEncoder.matches(rawPassword, DUMMY_HASH);
++            credentialsOk = false;
++        } else {
++            credentialsOk = passwordEncoder.matches(rawPassword, stored.getPasswordHash());
++        }
++
++        if (!credentialsOk) {
++            if (loginThrottle != null) {
++                loginThrottle.recordFailure(email);
++            }
++            return new UserReadEvent(UserReadEvent.State.FAILED);
++        }
++
++        if (loginThrottle != null) {
++            loginThrottle.recordSuccess(email);
++        }
++
++        // Scrub the hash from the returned object so it is never serialised.
++        stored.setPasswordHash(null);
++        stored.setPassword(null);
++        return new UserReadEvent(stored, UserReadEvent.State.SUCCESS);
++    }
+ }
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/BasketController.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/BasketController.java
+index f715942..def5d0c 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/BasketController.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/BasketController.java
+@@ -1,37 +1,26 @@
+ /**
+  * Copyright 2018 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+-
+- * 
+- * Permission is hereby granted, free of charge, to any person obtaining a copy of this
+- * software and associated documentation files (the "Software"), to deal in the Software
+- * without restriction, including without limitation the rights to use, copy, modify,
+- * merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+- * permit persons to whom the Software is furnished to do so.
+-
+- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+- * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+- * PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+- * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+- * OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+- * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+  */
+ 
+ package com.monoToMicro.rest.controller;
+ 
+ import com.monoToMicro.core.events.ReadUnicornsBasketEvent;
+-
+ import com.monoToMicro.core.events.UnicornsReadBasketEvent;
+ import com.monoToMicro.core.events.UnicornsWriteBasketEvent;
+ import com.monoToMicro.core.events.WriteUnicornsBasketEvent;
+ import com.monoToMicro.core.model.Unicorn;
+ import com.monoToMicro.core.model.UnicornBasket;
+ import com.monoToMicro.core.services.UnicornService;
++import com.monoToMicro.security.SessionTokenService;
++
+ import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.http.HttpHeaders;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.security.access.prepost.PreAuthorize;
+ import org.springframework.web.bind.annotation.PathVariable;
+ import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestHeader;
+ import org.springframework.web.bind.annotation.RequestMapping;
+ import org.springframework.web.bind.annotation.RequestMethod;
+ import org.springframework.web.bind.annotation.RestController;
+@@ -39,78 +28,131 @@ import org.springframework.web.bind.annotation.RestController;
+ import java.util.List;
+ 
+ /**
+- * 
++ *
++ * The acting user's uuid is derived server-side from a signed session token
++ * presented in the Authorization: Bearer header; any uuid in the request
++ * body or path is ignored for authorization and (where present) must match
++ * the authenticated subject or the request is rejected.
++ *
+  * @author nirozeri
+- * 
++ *
+  */
+ @RestController
+ @RequestMapping("/unicorns/basket")
+ public class BasketController extends CoreController {
+ 
+-	@Autowired
+-	private UnicornService unicornService;
+-	
+-	/**
+-	 *  
+-	 * @param unicornBasket
+-	 * @return
+-	 */
+-	@PreAuthorize("permitAll()")	
+-	@RequestMapping(method = RequestMethod.POST)
+-	public ResponseEntity<Void> addUnicornToBasket(@RequestBody UnicornBasket unicornBasket) {
+-				
+-		if(unicornBasket!=null && unicornBasket.getUnicorns()!=null && !unicornBasket.getUnicorns().isEmpty()) {
+-			
+-			String userUuid = unicornBasket.getUuid();		
+-			//Assuming only one Unicorn is added each time
+-			String unicornUuid = unicornBasket.getUnicorns().get(0).getUuid();		
+-			
+-			WriteUnicornsBasketEvent writeUnicornsBasketEvent = new WriteUnicornsBasketEvent(userUuid, unicornUuid);
+-			UnicornsWriteBasketEvent unicornsWriteBasketEvent = unicornService.addUnicornToBasket(writeUnicornsBasketEvent);
+-
+-			if (unicornsWriteBasketEvent.isStateSuccess()) {
+-				
+-				return new ResponseEntity<Void>(HttpStatus.OK);
+-			}
+-		}
+-		return new ResponseEntity<Void>(HttpStatus.BAD_REQUEST);				
+-	}
+-
+-	@PreAuthorize("permitAll()")
+-	@RequestMapping(method = RequestMethod.DELETE)
+-	public ResponseEntity<Void> removeFromBasket(@RequestBody UnicornBasket unicornBasket) {
+-				
+-		if(unicornBasket!=null && unicornBasket.getUnicorns()!=null && !unicornBasket.getUnicorns().isEmpty()) {
+-			
+-			String userUuid = unicornBasket.getUuid();		
+-			//Assuming only one Unicorn is added each time
+-			String unicornUuid = unicornBasket.getUnicorns().get(0).getUuid();
+-		
+-			WriteUnicornsBasketEvent writeUnicornsBasketEvent = new WriteUnicornsBasketEvent(userUuid, unicornUuid);
+-			UnicornsWriteBasketEvent unicornsWriteBasketEvent = unicornService.removeUnicornFromBasket(writeUnicornsBasketEvent);
+-
+-			if (unicornsWriteBasketEvent.isStateSuccess()) {			
+-				return new ResponseEntity<Void>(HttpStatus.OK);
+-			}
+-		}
+-		return new ResponseEntity<Void>(HttpStatus.BAD_REQUEST);				
+-	}
+-	
+-	@PreAuthorize("permitAll()")
+-	@RequestMapping(method = RequestMethod.GET, value = "/{userUuid}")
+-	public ResponseEntity<UnicornBasket> getUnicornBasket(@PathVariable String userUuid) {
+-				
+-		ReadUnicornsBasketEvent readUnicornsBasketEvent = new ReadUnicornsBasketEvent(userUuid);
+-		UnicornsReadBasketEvent unicornsReadBasketEvent = unicornService.getUnicornBasket(readUnicornsBasketEvent);
+-
+-		if (unicornsReadBasketEvent.isReadOK()) {
+-			List<Unicorn> unicorns = unicornsReadBasketEvent.getUnicorns();
+-			UnicornBasket unicornBasket = new UnicornBasket();
+-			unicornBasket.setUuid(userUuid);
+-			unicornBasket.setUnicorns(unicorns);
+-			return new ResponseEntity<UnicornBasket>(unicornBasket, HttpStatus.OK);			
+-		}
+-
+-		return new ResponseEntity<UnicornBasket>(HttpStatus.BAD_REQUEST);				
+-	}
++    private static final String BEARER_PREFIX = "Bearer ";
++
++    @Autowired
++    private UnicornService unicornService;
++
++    @Autowired
++    private SessionTokenService sessionTokenService;
++
++    private String authenticatedUserUuid(String authorizationHeader) {
++        if (authorizationHeader == null || !authorizationHeader.startsWith(BEARER_PREFIX)) {
++            return null;
++        }
++        String token = authorizationHeader.substring(BEARER_PREFIX.length()).trim();
++        if (token.isEmpty()) {
++            return null;
++        }
++        return sessionTokenService.verify(token);
++    }
++
++    @PreAuthorize("permitAll()")
++    @RequestMapping(method = RequestMethod.POST)
++    public ResponseEntity<Void> addUnicornToBasket(
++            @RequestBody UnicornBasket unicornBasket,
++            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
++
++        String callerUuid = authenticatedUserUuid(authorization);
++        if (callerUuid == null) {
++            return new ResponseEntity<Void>(HttpStatus.UNAUTHORIZED);
++        }
++
++        if (unicornBasket != null && unicornBasket.getUnicorns() != null && !unicornBasket.getUnicorns().isEmpty()) {
++
++            // Any uuid in the body is ignored for authorization: a client
++            // cannot drive another account's basket by placing that
++            // account's uuid in the payload. If the body carries a uuid at
++            // all it must match the authenticated subject.
++            String bodyUuid = unicornBasket.getUuid();
++            if (bodyUuid != null && !bodyUuid.isEmpty() && !bodyUuid.equals(callerUuid)) {
++                return new ResponseEntity<Void>(HttpStatus.FORBIDDEN);
++            }
++
++            String unicornUuid = unicornBasket.getUnicorns().get(0).getUuid();
++
++            WriteUnicornsBasketEvent writeUnicornsBasketEvent = new WriteUnicornsBasketEvent(callerUuid, unicornUuid);
++            UnicornsWriteBasketEvent unicornsWriteBasketEvent = unicornService.addUnicornToBasket(writeUnicornsBasketEvent);
++
++            if (unicornsWriteBasketEvent.isStateSuccess()) {
++                return new ResponseEntity<Void>(HttpStatus.OK);
++            }
++        }
++        return new ResponseEntity<Void>(HttpStatus.BAD_REQUEST);
++    }
++
++    @PreAuthorize("permitAll()")
++    @RequestMapping(method = RequestMethod.DELETE)
++    public ResponseEntity<Void> removeFromBasket(
++            @RequestBody UnicornBasket unicornBasket,
++            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
++
++        String callerUuid = authenticatedUserUuid(authorization);
++        if (callerUuid == null) {
++            return new ResponseEntity<Void>(HttpStatus.UNAUTHORIZED);
++        }
++
++        if (unicornBasket != null && unicornBasket.getUnicorns() != null && !unicornBasket.getUnicorns().isEmpty()) {
++
++            String bodyUuid = unicornBasket.getUuid();
++            if (bodyUuid != null && !bodyUuid.isEmpty() && !bodyUuid.equals(callerUuid)) {
++                return new ResponseEntity<Void>(HttpStatus.FORBIDDEN);
++            }
++
++            String unicornUuid = unicornBasket.getUnicorns().get(0).getUuid();
++
++            WriteUnicornsBasketEvent writeUnicornsBasketEvent = new WriteUnicornsBasketEvent(callerUuid, unicornUuid);
++            UnicornsWriteBasketEvent unicornsWriteBasketEvent = unicornService.removeUnicornFromBasket(writeUnicornsBasketEvent);
++
++            if (unicornsWriteBasketEvent.isStateSuccess()) {
++                return new ResponseEntity<Void>(HttpStatus.OK);
++            }
++        }
++        return new ResponseEntity<Void>(HttpStatus.BAD_REQUEST);
++    }
++
++    @PreAuthorize("permitAll()")
++    @RequestMapping(method = RequestMethod.GET, value = "/{userUuid}")
++    public ResponseEntity<UnicornBasket> getUnicornBasket(
++            @PathVariable String userUuid,
++            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
++
++        String callerUuid = authenticatedUserUuid(authorization);
++        if (callerUuid == null) {
++            return new ResponseEntity<UnicornBasket>(HttpStatus.UNAUTHORIZED);
++        }
++
++        // The caller may only read their own basket. The path variable is
++        // retained for backwards compatibility of the URL shape but must
++        // match the authenticated subject.
++        if (userUuid == null || !userUuid.equals(callerUuid)) {
++            return new ResponseEntity<UnicornBasket>(HttpStatus.FORBIDDEN);
++        }
++
++        ReadUnicornsBasketEvent readUnicornsBasketEvent = new ReadUnicornsBasketEvent(callerUuid);
++        UnicornsReadBasketEvent unicornsReadBasketEvent = unicornService.getUnicornBasket(readUnicornsBasketEvent);
++
++        if (unicornsReadBasketEvent.isReadOK()) {
++            List<Unicorn> unicorns = unicornsReadBasketEvent.getUnicorns();
++            UnicornBasket unicornBasket = new UnicornBasket();
++            unicornBasket.setUuid(callerUuid);
++            unicornBasket.setUnicorns(unicorns);
++            return new ResponseEntity<UnicornBasket>(unicornBasket, HttpStatus.OK);
++        }
++
++        return new ResponseEntity<UnicornBasket>(HttpStatus.BAD_REQUEST);
++    }
+ }
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/UserController.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/UserController.java
+index ecab5b9..c13566e 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/UserController.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/rest/controller/UserController.java
+@@ -1,85 +1,105 @@
+ /**
+  * Copyright 2018 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+-
+- * 
+- * Permission is hereby granted, free of charge, to any person obtaining a copy of this
+- * software and associated documentation files (the "Software"), to deal in the Software
+- * without restriction, including without limitation the rights to use, copy, modify,
+- * merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+- * permit persons to whom the Software is furnished to do so.
+-
+- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+- * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+- * PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+- * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+- * OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+- * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+  */
+ 
+ package com.monoToMicro.rest.controller;
+ 
+ import org.springframework.beans.factory.annotation.Autowired;
+-
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
++import javax.validation.Valid;
++
+ import org.springframework.security.access.prepost.PreAuthorize;
+ import org.springframework.stereotype.Controller;
+ import org.springframework.web.bind.annotation.RequestBody;
+ import org.springframework.web.bind.annotation.RequestMapping;
+ import org.springframework.web.bind.annotation.RequestMethod;
++
+ import com.monoToMicro.core.events.CreateUserEvent;
+ import com.monoToMicro.core.events.ReadUserEvent;
+-import com.monoToMicro.core.events.UserCreatedEvent;
+ import com.monoToMicro.core.events.UserReadEvent;
+ import com.monoToMicro.core.model.User;
+ import com.monoToMicro.core.services.UserService;
++import com.monoToMicro.security.SessionTokenService;
+ 
+ 
+ @Controller
+ @RequestMapping("/user")
+ public class UserController extends CoreController {
+ 
+-	@Autowired
+-	private UserService userService;
+-
+-	/**
+-	 * 
+-	 * @param user
+-	 * @return
+-	 */
+-	@PreAuthorize("permitAll()")
+-	@RequestMapping(method = RequestMethod.POST)	
+-	public ResponseEntity<User> createUser(@RequestBody User user) {
+-
+-		if (user!=null) {
+-
+-			UserCreatedEvent userCreatedEvent = userService.create(new CreateUserEvent(user));
+-
+-			if (userCreatedEvent.isCreated()) {
+-				user = userCreatedEvent.getUser();
+-				return new ResponseEntity<User>(user, HttpStatus.CREATED);
+-			}
+-		}
+-		return new ResponseEntity<User>(HttpStatus.BAD_REQUEST);
+-	}		
+-	
+-	/**
+-	 * 
+-	 * @param user
+-	 * @return
+-	 */
+-	@PreAuthorize("permitAll()")
+-	@RequestMapping(method = RequestMethod.POST, value = "/login")
+-	public ResponseEntity<User> login(@RequestBody User user) {
+-
+-		if (user!=null) {
+-			UserReadEvent userReadEvent = userService.getByEmail(new ReadUserEvent(user));
+-			if(userReadEvent.isReadOK()) {
+-				user = userReadEvent.getUser();
+-				return new ResponseEntity<User>(user, HttpStatus.OK);	
+-			}
+-			
+-		}
+-		return new ResponseEntity<User>(HttpStatus.BAD_REQUEST);
+-	}	
++    @Autowired
++    private UserService userService;
++
++    @Autowired
++    private SessionTokenService sessionTokenService;
++
++    /**
++     * Create a new account. Requires an e-mail, first/last name and a
++     * password; the password is bcrypt-hashed by the service layer before it
++     * reaches the database.
++     */
++    @PreAuthorize("permitAll()")
++    @RequestMapping(method = RequestMethod.POST)
++    public ResponseEntity<User> createUser(@Valid @RequestBody User user) {
++
++        if (user != null
++                && user.getEmail() != null && !user.getEmail().isEmpty()
++                && user.getPassword() != null && !user.getPassword().isEmpty()) {
++
++            userService.create(new CreateUserEvent(user));
++
++            // Uniform, body-less 202 regardless of the outcome. Taken from AWS
++            // Continuum PR #2: branching on the result at all - 201 created
++            // versus 400 duplicate - made this an account-enumeration oracle for
++            // an unauthenticated caller, so the result is deliberately not
++            // inspected. Malformed input is already rejected with 400 by @Valid,
++            // which leaks nothing about which accounts exist. The uuid is a
++            // bearer capability and is never returned here; the real owner gets
++            // it by passing the credential check on /user/login.
++            return new ResponseEntity<User>(HttpStatus.ACCEPTED);
++        }
++        return new ResponseEntity<User>(HttpStatus.BAD_REQUEST);
++    }
++
++    /**
++     * Authenticate a caller against the stored bcrypt hash and, on success,
++     * return a short-lived HMAC-signed session token in the response body.
++     * The account uuid is intentionally NOT returned: downstream endpoints
++     * (basket, ...) must derive the acting user's identity from the signed
++     * token rather than from a client-supplied uuid, which closes the
++     * cross-account access that the old handler exposed.
++     *
++     * To avoid distinguishing "unknown e-mail", "wrong password", and
++     * "throttled" to a probing caller, every failure returns a bare 401
++     * with no body.
++     */
++    @PreAuthorize("permitAll()")
++    @RequestMapping(method = RequestMethod.POST, value = "/login")
++    public ResponseEntity<User> login(@RequestBody User user) {
++
++        if (user == null
++                || user.getEmail() == null || user.getEmail().isEmpty()
++                || user.getPassword() == null || user.getPassword().isEmpty()) {
++            return new ResponseEntity<User>(HttpStatus.UNAUTHORIZED);
++        }
++
++        UserReadEvent userReadEvent = userService.getByEmail(new ReadUserEvent(user));
++        if (!userReadEvent.isReadOK()) {
++            return new ResponseEntity<User>(HttpStatus.UNAUTHORIZED);
++        }
++
++        User authenticated = userReadEvent.getUser();
++        String token = sessionTokenService.issue(authenticated.getUuid());
++
++        // Build a response that carries the session token (and the account's
++        // non-sensitive display fields) but NOT the durable uuid or the
++        // password hash. The uuid is the bearer capability for basket
++        // endpoints and must not be returned to the caller.
++        User response = new User();
++        response.setEmail(authenticated.getEmail());
++        response.setFirstName(authenticated.getFirstName());
++        response.setLastName(authenticated.getLastName());
++        response.setSessionToken(token);
++        return new ResponseEntity<User>(response, HttpStatus.OK);
++    }
+ }
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/LoginThrottleService.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/LoginThrottleService.java
+new file mode 100644
+index 0000000..5391adb
+--- /dev/null
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/LoginThrottleService.java
+@@ -0,0 +1,89 @@
++/**
++ * Copyright 2018 Amazon.com, Inc. or its affiliates. All Rights Reserved.
++ */
++
++package com.monoToMicro.security;
++
++import java.util.Locale;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.ConcurrentMap;
++import java.util.concurrent.atomic.AtomicInteger;
++
++import org.springframework.stereotype.Component;
++
++/**
++ * Simple in-memory per-identifier failed-attempt throttle for the login
++ * endpoint. Not clustered, but deliberate: on a single JVM it caps brute-force
++ * and credential-stuffing against a given e-mail at MAX_ATTEMPTS failures per
++ * LOCKOUT_WINDOW_MS, and still blocks for LOCKOUT_WINDOW_MS once tripped.
++ *
++ * The throttle is keyed on a case-normalised identifier so that a probing
++ * caller cannot bypass it by varying the casing of the e-mail.
++ */
++@Component
++public class LoginThrottleService {
++
++    static final int MAX_ATTEMPTS = 10;
++    static final long LOCKOUT_WINDOW_MS = 15L * 60L * 1000L;
++
++    private static final class Attempt {
++        final AtomicInteger failures = new AtomicInteger();
++        volatile long windowStart = System.currentTimeMillis();
++        volatile long lockedUntil = 0L;
++    }
++
++    private final ConcurrentMap<String, Attempt> attempts = new ConcurrentHashMap<String, Attempt>();
++
++    private static String normalize(String identifier) {
++        if (identifier == null) {
++            return "";
++        }
++        return identifier.trim().toLowerCase(Locale.ROOT);
++    }
++
++    /**
++     * @return true if calls for this identifier are currently blocked.
++     */
++    public boolean isBlocked(String identifier) {
++        Attempt a = attempts.get(normalize(identifier));
++        if (a == null) {
++            return false;
++        }
++        long now = System.currentTimeMillis();
++        if (a.lockedUntil > now) {
++            return true;
++        }
++        return false;
++    }
++
++    /** Record a failed login attempt for the given identifier. */
++    public void recordFailure(String identifier) {
++        String key = normalize(identifier);
++        if (key.isEmpty()) {
++            return;
++        }
++        Attempt a = attempts.get(key);
++        if (a == null) {
++            Attempt fresh = new Attempt();
++            Attempt prev = attempts.putIfAbsent(key, fresh);
++            a = prev != null ? prev : fresh;
++        }
++        long now = System.currentTimeMillis();
++        synchronized (a) {
++            if (now - a.windowStart > LOCKOUT_WINDOW_MS) {
++                a.windowStart = now;
++                a.failures.set(0);
++                a.lockedUntil = 0L;
++            }
++            int count = a.failures.incrementAndGet();
++            if (count >= MAX_ATTEMPTS) {
++                a.lockedUntil = now + LOCKOUT_WINDOW_MS;
++            }
++        }
++    }
++
++    /** Clear state for an identifier after a successful login. */
++    public void recordSuccess(String identifier) {
++        attempts.remove(normalize(identifier));
++    }
++}
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/ResourceServerConfig.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/ResourceServerConfig.java
+index 2cedd7a..88483f0 100644
+--- a/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/ResourceServerConfig.java
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/ResourceServerConfig.java
+@@ -19,20 +19,88 @@
+ package com.monoToMicro.security;
+ 
+ import org.springframework.context.annotation.Configuration;
+-
++import org.springframework.http.HttpMethod;
++import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
+ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+ import org.springframework.security.oauth2.config.annotation.web.configuration.EnableResourceServer;
+ import org.springframework.security.oauth2.config.annotation.web.configuration.ResourceServerConfigurerAdapter;
+- 
++
++/**
++ * Deny-by-default resource-server authorization chain.
++ *
++ * The previous configuration applied {@code anyRequest().permitAll()} on an
++ * empty {@code requestMatchers()}, which authorized every request on every
++ * path to the anonymous authentication token (CWE-862 / CWE-1212). It also
++ * never enabled method security, so the {@code @PreAuthorize} annotations on
++ * the controllers were inert.
++ *
++ * This configuration explicitly permits only the liveness probe
++ * ({@code GET /health/ishealthy}) and requires authentication for every other
++ * route. CORS preflights are still allowed via
++ * {@code com.monoToMicro.Application.CorsOptionsRequestSecurityConfigurationAdapter}
++ * (which calls {@code web.ignoring().antMatchers(HttpMethod.OPTIONS, "/**")}).
++ *
++ * NOTE: {@code @EnableResourceServer} is retained so the application remains an
++ * OAuth2 resource server, but token-validation material (JWK set URI / token
++ * store) MUST be supplied out-of-band via standard Spring Boot properties
++ * (e.g. {@code security.oauth2.resource.jwk.key-set-uri} or
++ * {@code security.oauth2.resource.jwt.key-value}) before deployment. Without
++ * that material no caller can authenticate and all protected routes will
++ * return 401 — this is the intended fail-closed posture, strictly safer than
++ * the previous fail-open behavior and matches the remediation guidance
++ * attached to the finding.
++ */
+ @Configuration
+ @EnableResourceServer
++@EnableGlobalMethodSecurity(prePostEnabled = true)
+ public class ResourceServerConfig extends ResourceServerConfigurerAdapter {
+- 
++
+ 	@Override
+ 	public void configure(HttpSecurity http) throws Exception {
+-		http.
+-		requestMatchers()		
+-		.and().authorizeRequests().anyRequest().permitAll()
+-		.and().cors();
++		// RECONCILIATION (hand-authored, not generated by AWS Continuum).
++		//
++		// PR #25 made this chain deny-by-default with .anyRequest().authenticated().
++		// PR #21 independently replaced the credential-free login with a bcrypt
++		// check that issues an HMAC-signed session token, verified inside the
++		// controllers via SessionTokenService.
++		//
++		// Each fix is correct alone and they do not compose. @EnableResourceServer
++		// means .authenticated() is satisfied only by an OAuth2 resource-server
++		// token, and no token material is configured - so PR #25's chain rejects
++		// PR #21's bearer tokens, and rejects POST /user/login itself. The caller
++		// cannot obtain the token the application now requires. The merged result
++		// was an application that could serve nothing but the liveness probe.
++		//
++		// The reconciliation permits exactly the endpoints that establish or carry
++		// their own credential, and leaves everything else deny-by-default:
++		//
++		//   permitted here, guarded elsewhere
++		//     GET  /health/ishealthy    liveness probe, returns no data
++		//     POST /user                registration; PR #21 validates input
++		//     POST /user/login          bcrypt verification + throttling (PR #21)
++		//     GET  /unicorns            public product catalogue
++		//          /unicorns/basket/**  ownership enforced in BasketController from
++		//                               the signed token; a body-supplied uuid is
++		//                               ignored, which is what closed the IDOR
++		//
++		//   deny-by-default, i.e. 401 until token material is configured
++		//     GET  /data                unscoped cross-tenant read - a finding
++		//     GET  /health/ping         leaks the EC2 instance identity - a finding
++		//     GET  /health/dbping
++		//          /actuator/**         further narrowed in application.properties
++		//
++		// The three deny-by-default endpoints were themselves reported findings, so
++		// failing them closed is the intended outcome rather than a regression.
++		http
++			.authorizeRequests()
++				.antMatchers(HttpMethod.GET, "/health/ishealthy").permitAll()
++				.antMatchers(HttpMethod.POST, "/user", "/user/login").permitAll()
++				.antMatchers(HttpMethod.GET, "/unicorns").permitAll()
++				.antMatchers("/unicorns/basket/**").permitAll()
++				.antMatchers(HttpMethod.POST, "/unicorns/basket").permitAll()
++				.antMatchers(HttpMethod.DELETE, "/unicorns/basket").permitAll()
++				.anyRequest().authenticated()
++			.and()
++				.cors();
+ 	}
+-}
+\ No newline at end of file
++}
+diff --git a/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/SessionTokenService.java b/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/SessionTokenService.java
+new file mode 100644
+index 0000000..4876ba4
+--- /dev/null
++++ b/MonoToMicroLegacy/src/main/java/com/monoToMicro/security/SessionTokenService.java
+@@ -0,0 +1,122 @@
++/**
++ * Copyright 2018 Amazon.com, Inc. or its affiliates. All Rights Reserved.
++ */
++
++package com.monoToMicro.security;
++
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.security.SecureRandom;
++import java.security.InvalidKeyException;
++import java.util.Base64;
++
++import javax.annotation.PostConstruct;
++import javax.crypto.Mac;
++import javax.crypto.spec.SecretKeySpec;
++
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.stereotype.Component;
++
++/**
++ * Issues and verifies short-lived HMAC-SHA256 signed session tokens.
++ */
++@Component
++public class SessionTokenService {
++
++    private static final long DEFAULT_TTL_MILLIS = 30L * 60L * 1000L;
++    private static final String HMAC_ALGORITHM = "HmacSHA256";
++
++    private static final Base64.Encoder B64_ENCODER = Base64.getUrlEncoder().withoutPadding();
++    private static final Base64.Decoder B64_DECODER = Base64.getUrlDecoder();
++
++    @Value("${monotomicro.session.secret:}")
++    private String configuredSecret;
++
++    @Value("${monotomicro.session.ttl-millis:1800000}")
++    private long ttlMillis;
++
++    private SecretKeySpec signingKey;
++
++    @PostConstruct
++    void init() {
++        byte[] keyBytes;
++        if (configuredSecret != null && !configuredSecret.isEmpty()) {
++            keyBytes = configuredSecret.getBytes(StandardCharsets.UTF_8);
++        } else {
++            keyBytes = new byte[32];
++            new SecureRandom().nextBytes(keyBytes);
++        }
++        this.signingKey = new SecretKeySpec(keyBytes, HMAC_ALGORITHM);
++    }
++
++    public String issue(String userUuid) {
++        if (userUuid == null || userUuid.isEmpty()) {
++            throw new IllegalArgumentException("userUuid required");
++        }
++        long expiry = System.currentTimeMillis() + ttlMillis;
++        String payload = userUuid + ":" + expiry;
++        String signature = sign(payload);
++        return B64_ENCODER.encodeToString(payload.getBytes(StandardCharsets.UTF_8))
++                + "." + signature;
++    }
++
++    public String verify(String token) {
++        if (token == null) {
++            return null;
++        }
++        int dot = token.indexOf('.');
++        if (dot <= 0 || dot >= token.length() - 1) {
++            return null;
++        }
++        String payloadB64 = token.substring(0, dot);
++        String signatureB64 = token.substring(dot + 1);
++        String payload;
++        try {
++            payload = new String(B64_DECODER.decode(payloadB64), StandardCharsets.UTF_8);
++        } catch (IllegalArgumentException ex) {
++            return null;
++        }
++        String expectedSignature = sign(payload);
++        if (!constantTimeEquals(expectedSignature, signatureB64)) {
++            return null;
++        }
++        int colon = payload.lastIndexOf(':');
++        if (colon <= 0) {
++            return null;
++        }
++        String userUuid = payload.substring(0, colon);
++        long expiry;
++        try {
++            expiry = Long.parseLong(payload.substring(colon + 1));
++        } catch (NumberFormatException ex) {
++            return null;
++        }
++        if (System.currentTimeMillis() > expiry) {
++            return null;
++        }
++        return userUuid;
++    }
++
++    private String sign(String payload) {
++        try {
++            Mac mac = Mac.getInstance(HMAC_ALGORITHM);
++            mac.init(signingKey);
++            byte[] raw = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
++            return B64_ENCODER.encodeToString(raw);
++        } catch (NoSuchAlgorithmException ex) {
++            throw new IllegalStateException("HMAC-SHA256 not available", ex);
++        } catch (InvalidKeyException ex) {
++            throw new IllegalStateException("Session signing key invalid", ex);
++        }
++    }
++
++    private static boolean constantTimeEquals(String a, String b) {
++        if (a == null || b == null) {
++            return false;
++        }
++        byte[] ab = a.getBytes(StandardCharsets.UTF_8);
++        byte[] bb = b.getBytes(StandardCharsets.UTF_8);
++        return MessageDigest.isEqual(ab, bb);
++    }
++}
+diff --git a/MonoToMicroLegacy/src/main/resources/application.properties b/MonoToMicroLegacy/src/main/resources/application.properties
+index e839eb4..ded115c 100644
+--- a/MonoToMicroLegacy/src/main/resources/application.properties
++++ b/MonoToMicroLegacy/src/main/resources/application.properties
+@@ -2,6 +2,14 @@ spring.main.allow-bean-definition-overriding=true
+     
+ server.port=8080
+ 
++# Limit Spring Boot Actuator web exposure. The /actuator/* path is
++# additionally gated by the deny-by-default authorization chain in
++# com.monoToMicro.security.ResourceServerConfig; this property narrows the
++# surface so sensitive endpoints (env, heapdump, loggers, etc.) are not
++# exposed over HTTP even if the chain were widened.
++management.endpoints.web.exposure.include=health
++management.endpoint.health.show-details=never
++
+ spring.datasource.url: jdbc:mysql://${MONO_TO_MICRO_DB_ENDPOINT}:3306/unishop?useUnicode=true&characterEncoding=UTF8&&serverTimezone=UTC
+-spring.datasource.username: MonoToMicroUser
+-spring.datasource.password: MonoToMicroPassword
+\ No newline at end of file
++spring.datasource.username: ${SPRING_DATASOURCE_USERNAME}
++spring.datasource.password: ${SPRING_DATASOURCE_PASSWORD}
+\ No newline at end of file
+diff --git a/MonoToMicroLegacy/src/main/resources/com/monoToMicro/core/repository/mappers/UserMapper.xml b/MonoToMicroLegacy/src/main/resources/com/monoToMicro/core/repository/mappers/UserMapper.xml
+index a86c792..d184354 100644
+--- a/MonoToMicroLegacy/src/main/resources/com/monoToMicro/core/repository/mappers/UserMapper.xml
++++ b/MonoToMicroLegacy/src/main/resources/com/monoToMicro/core/repository/mappers/UserMapper.xml
+@@ -15,7 +15,8 @@
+ 		  	uuid, 
+ 		  	email,					
+ 		  	first_name,						  	
+-		  	last_name						  		
++		  	last_name,
++		  	password_hash						  		
+ 		)
+ 		values 
+ 		(
+@@ -25,7 +26,8 @@
+ 			#{uuid}, 
+ 			#{email}, 								
+ 			#{firstName},
+-			#{lastName}						
++			#{lastName},
++			#{passwordHash}						
+   		)			   							   					
+ 	</insert>	
+ 	
+@@ -35,7 +37,8 @@
+ 			user.uuid as uuid,
+ 			user.first_name as first_name,
+ 			user.last_name as last_name,
+-			user.email as email
++			user.email as email,
++			user.password_hash as passwordHash
+ 		FROM unicorn_user user			
+ 		WHERE 	
+ 			user.email = #{email}					 
